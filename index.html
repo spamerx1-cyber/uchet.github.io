@@ -291,11 +291,52 @@ const supName = e => { const s = S.suppliers.find(x => x.id === e.supplier_id); 
 const effMin = i => Math.max(+i.min_stock || 0, (+i.min_packs || 0) * (+i.pack_size || 0));
 // низкий остаток: не больше минимума (последняя упаковка тоже считается)
 const isLow = (i, left) => { const m = effMin(i); return m > 0 && left <= m; };
+// Склонение названия упаковки: «бухта» → 1 бухта, 2 бухты, 5 бухт, 0,5 бухты.
+// Для необычных слов можно написать три формы через «/»: «ведро/ведра/вёдер».
+const VOW = 'аеёиоуыэюяй';
+function packForms(name) {
+  name = String(name || '').trim();
+  const acc = n => /а$/i.test(n) ? n.slice(0, -1) + 'у' : /я$/i.test(n) ? n.slice(0, -1) + 'ю' : n;
+  if (!name) return ['упаковка', 'упаковки', 'упаковок', 'упаковку'];
+  if (name.includes('/')) { const p = name.split('/').map(x => x.trim()).filter(Boolean); if (p.length >= 3) return [p[0], p[1], p[2], acc(p[0])]; }
+  const w = name.toLowerCase(), last = w.slice(-1), stem = name.slice(0, -1);
+  if (/\s/.test(w) || /\.$/.test(w) || !/[аеёиоуыэюя]/.test(w)) return [name, name, name, name];   // сокращения и составные названия не склоняем
+  let g1 = null, g2 = null;
+  if (/ка$/.test(w)) {                                   // катушка, упаковка, пачка, рейка
+    const b = w.slice(-3, -2), base = stem.slice(0, -1);
+    g1 = base + 'ки';
+    g2 = b === 'й' ? base.slice(0, -1) + 'ек' : base + ('жшчщ'.includes(b) || VOW.includes(b) ? 'ек' : 'ок');
+  } else if (last === 'а') {                             // бухта, лента, штанга
+    g1 = stem + ('гкхжчшщ'.includes(w.slice(-2, -1)) ? 'и' : 'ы'); g2 = stem;
+  } else if (last === 'я') {                             // партия, неделя
+    if (/ия$/.test(w)) { g1 = stem + 'и'; g2 = stem.slice(0, -1) + 'ий'; } else { g1 = stem + 'и'; g2 = stem + 'ь'; }
+  } else if (last === 'ь') {                             // бутыль
+    g1 = stem + 'и'; g2 = stem + 'ей';
+  } else if (last === 'о') {                             // кольцо, полотно, ведро
+    g1 = stem + 'а';
+    if (/ьц$/.test(stem)) g2 = stem.slice(0, -2) + 'ец';
+    else if (stem.length > 1 && !VOW.includes(stem.slice(-1)) && !VOW.includes(stem.slice(-2, -1))) g2 = stem.slice(0, -1) + 'е' + stem.slice(-1);
+    else g2 = stem;
+  } else if (!VOW.includes(last)) {                      // мешок, рулон, ящик, ключ
+    if (/ок$/.test(w) && w !== 'блок') { g1 = name.slice(0, -2) + 'ка'; g2 = name.slice(0, -2) + 'ков'; }
+    else if ('жшчщ'.includes(last)) { g1 = name + 'а'; g2 = name + 'ей'; }
+    else if (last === 'ц') { g1 = name + 'а'; g2 = name + 'ев'; }
+    else { g1 = name + 'а'; g2 = name + 'ов'; }
+  } else if (last === 'й') { g1 = stem + 'я'; g2 = stem + 'ев'; }
+  if (g1 === null) return [name, name, name, name];      // несклоняемые слова
+  return [name, g1, g2, acc(name)];
+}
+function pluralPack(n, name) {
+  const f = packForms(name); n = Math.abs(Math.round(+n * 1e4) / 1e4);
+  if (n % 1 !== 0) return f[1];                          // дробное число: «0,5 бухты»
+  const a = n % 10, b = n % 100;
+  return a === 1 && b !== 11 ? f[0] : (a >= 2 && a <= 4 && !(b >= 12 && b <= 14)) ? f[1] : f[2];
+}
 const packText = (i, left) => { const ps = +i.pack_size; if (!(ps > 0) || !i.pack_name) return '';
   const n = Math.floor(left / ps + 1e-9), r = Math.round((left - n * ps) * 100) / 100;
-  return `${n} ${i.pack_name}` + (r > 0 ? ` + ${fmt(r)} ${i.unit}` : ''); };
+  return `${n} ${pluralPack(n, i.pack_name)}` + (r > 0 ? ` + ${fmt(r)} ${i.unit}` : ''); };
 const minText = i => { const m = effMin(i); if (!m) return '—';
-  return `${fmt(m)} ${i.unit}` + (+i.min_packs > 0 && i.pack_name ? ` (${fmt(i.min_packs)} ${i.pack_name})` : ''); };
+  return `${fmt(m)} ${i.unit}` + (+i.min_packs > 0 && i.pack_name ? ` (${fmt(i.min_packs)} ${pluralPack(i.min_packs, i.pack_name)})` : ''); };
 
 function bar() {
   return `<div class="fbar"><input id="fq" type="search" placeholder="Поиск: позиция, поставщик, заметка" value="${esc(F.q)}">
@@ -370,7 +411,7 @@ function vItems() {
   return `<div class="add"><button class="p" data-act="addItem">Добавить позицию</button></div>` +
   (S.items.length ? `<div class="card"><table><thead><tr><th>Название</th><th>Тип</th><th>Категория</th><th>Упаковка</th><th class="n">Минимум</th><th></th></tr></thead><tbody>` +
    S.items.map(i => `<tr><td>${esc(i.name)}</td><td>${ITEM_KINDS[i.kind] || 'Материал'}, ${esc(i.unit)}</td><td>${esc(i.category || '—')}</td>
-   <td>${+i.pack_size > 0 ? `1 ${esc(i.pack_name || 'уп.')} = ${fmt(i.pack_size)} ${esc(i.unit)}` : '—'}</td>
+   <td>${+i.pack_size > 0 ? `1 ${esc(packForms(i.pack_name)[0])} = ${fmt(i.pack_size)} ${esc(i.unit)}` : '—'}</td>
    <td class="n">${esc(minText(i))}</td><td style="white-space:nowrap">${editBtn('items:' + i.id)}${delBtn('items:' + i.id)}</td></tr>`).join('') + `</tbody></table></div>` : '<div class="card empty">Добавьте материалы, инструменты и оборудование, которые вы закупаете.</div>');
 }
 
@@ -450,7 +491,7 @@ function itemDialog(i) {
     {k:'name', l:'Название'}, {k:'kind', l:'Тип', o:Object.entries(ITEM_KINDS)},
     {k:'unit', l:'Единица измерения (шт, м, кг…)'}, {k:'category', l:'Категория', list:1},
     {k:'min_stock', l:'Минимальный остаток, в единицах измерения', t:'number', h:'Остаток считается низким, когда он не больше этого значения.'},
-    {k:'pack_name', l:'Упаковка: катушка, мешок, бухта (необязательно)'},
+    {k:'pack_name', l:'Упаковка: катушка, мешок, бухта (необязательно)', h:'Пишите в единственном числе, например «бухта»: склонение (2 бухты, 5 бухт) подставится само. Если слово склоняется необычно, укажите три формы через «/»: ведро/ведра/вёдер.'},
     {k:'pack_size', l:'Сколько единиц в одной упаковке (например, 100 м)', t:'number'},
     {k:'min_packs', l:'Минимальный остаток в упаковках (например, 0,5)', t:'number', h:'Если заполнены оба минимума, берётся большее значение.'}], i || {kind:'material', unit:'шт'}, async v => {
     if (!v.name.trim()) return 'Укажите название.';
@@ -504,14 +545,14 @@ function opDialog(ed) {
   const factor = () => (packed() && $('#oQU').value === 'pack') ? +itemOf().pack_size : 1;
   const sum = () => {
     const it = itemOf(), k = factor(), q = +$('#oQ').value, pr = +$('#oPr').value;
-    $('#oSum').textContent = q > 0 ? 'Итого: ' + fmt(q * k) + ' ' + it.unit + (k > 1 ? ' (' + fmt(q) + ' ' + it.pack_name + ')' : '') +
+    $('#oSum').textContent = q > 0 ? 'Итого: ' + fmt(q * k) + ' ' + it.unit + (k > 1 ? ' (' + fmt(q) + ' ' + pluralPack(q, it.pack_name) + ')' : '') +
       (kind === 'buy' && $('#oPr').value !== '' ? ', на сумму ' + money(q * pr) : '') : '';
   };
-  const labels = () => { const it = itemOf(), u = factor() > 1 ? it.pack_name : it.unit;
-    $('#lPr').textContent = 'Цена за 1 ' + u + ', ₽'; $('#lQ').textContent = 'Количество, ' + u; sum(); };
+  const labels = () => { const it = itemOf(), pk = factor() > 1, f = pk ? packForms(it.pack_name) : null;
+    $('#lPr').textContent = 'Цена за 1 ' + (pk ? f[3] : it.unit) + ', ₽'; $('#lQ').textContent = 'Количество (' + (pk ? f[2] : it.unit) + ')'; sum(); };
   const refresh = mode => {
     const it = itemOf(), pk = packed(), sel = $('#oQU');
-    sel.innerHTML = pk ? `<option value="pack">${esc(it.pack_name)}</option><option value="unit">${esc(it.unit)}</option>` : `<option value="unit">${esc(it.unit)}</option>`;
+    sel.innerHTML = pk ? `<option value="pack">${esc(packForms(it.pack_name)[0])}</option><option value="unit">${esc(it.unit)}</option>` : `<option value="unit">${esc(it.unit)}</option>`;
     sel.style.display = pk ? '' : 'none';
     sel.value = pk ? (mode || (kind === 'buy' ? 'pack' : 'unit')) : 'unit';
     labels();
