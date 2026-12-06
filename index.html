@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSI5NiIgZmlsbD0iI2Q5NDQwZiIvPgo8cmVjdCB4PSI2NC4wIiB5PSI5Ni4wIiB3aWR0aD0iMTg0LjAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIyNjQuMCIgeT0iOTYuMCIgd2lkdGg9IjE4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iNjQuMCIgeT0iMjA4LjAiIHdpZHRoPSI4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iMTY0LjAiIHk9IjIwOC4wIiB3aWR0aD0iMTg0LjAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIzNjQuMCIgeT0iMjA4LjAiIHdpZHRoPSI4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iNjQuMCIgeT0iMzIwLjAiIHdpZHRoPSIxODQuMCIgaGVpZ2h0PSI5NiIgcng9IjE2IiBmaWxsPSIjZmZmIi8+CjxyZWN0IHg9IjI2NC4wIiB5PSIzMjAuMCIgd2lkdGg9IjE4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiMwZjE3MjAiLz4KPC9zdmc+">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://st.max.ru/js/max-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#f3f4f6;--surf:#fff;--ink:#0f1720;--mute:#6b7684;--line:#e2e5ea;--acc:#d9440f;--acc-ink:#fff;--accbg:#fdeee7;--warn:#a85a00;--warnbg:#fff1d6;--bad:#b3261e;--side:#0f1720;--sidetx:#b9c2cd;
@@ -123,12 +124,16 @@ svg .f{fill:currentColor}
  .top .row #addOp{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:11;border-radius:999px;padding:14px 20px;box-shadow:0 8px 22px rgba(0,0,0,.3)}
  #toast{bottom:150px}
 }
+.fbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.fbar input[type=search]{flex:2 1 220px;width:auto}.fbar select,.fbar input[type=date],.fbar input[type=month]{flex:0 1 150px;width:auto}
+.fbar button{flex:none}
 </style>
 </head>
 <body>
 <div id="root"></div>
 <div id="toast" role="status"></div>
 <dialog id="dlg"></dialog>
+<datalist id="catList"></datalist>
 
 <script>
 // ВСТАВЬТЕ СВОИ ДАННЫЕ ИЗ SUPABASE: Project Settings → API
@@ -140,22 +145,26 @@ const IC = {
   log:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   items:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.1-2.1z"/>',
   projects:'<path d="M4 21V5l8-2v18M12 8h8v13M8 9h.01M8 13h.01M8 17h.01"/>',
+  suppliers:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   out:'<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
   theme:'<circle cx="12" cy="12" r="9"/><path class="f" d="M12 3a9 9 0 0 1 0 18z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
-const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты']];
+const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики']];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = n => (+n || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2});
 const money = n => fmt(n) + ' ₽';
 
-let db, user = null, S = {projects:[], items:[], entries:[]}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
+let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[]}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
-const ops = () => S.entries.filter(e => cur === 'all' || e.project_id === cur);
+let F = {q:'', cat:'', from:'', to:''};
+const matches = e => { const i = item(e.item_id); if (F.cat && i.category !== F.cat) return false;
+  return !F.q || (i.name + ' ' + supName(e) + ' ' + (e.note || '')).toLowerCase().includes(F.q.toLowerCase()); };
+const ops = () => S.entries.filter(e => (cur === 'all' || e.project_id === cur) && (!F.from || e.date >= F.from) && (!F.to || e.date <= F.to) && matches(e));
 const cost = e => e.kind === 'buy' ? e.qty * e.price : 0;
 
 function toast(t) {
@@ -202,13 +211,15 @@ function renderAuthKeep(msg) {
 
 // ---------- Данные ----------
 async function load() {
-  const [p, i, e] = await Promise.all([
+  const [p, i, e, sp] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('items').select('*').order('name'),
-    db.from('entries').select('*').order('date', {ascending:false}).order('created_at', {ascending:false})
+    db.from('entries').select('*').order('date', {ascending:false}).order('created_at', {ascending:false}),
+    db.from('suppliers').select('*').order('name')
   ]);
-  if (p.error || i.error || e.error) return toast('Не удалось загрузить данные: ' + (p.error || i.error || e.error).message);
-  S = {projects:p.data, items:i.data, entries:e.data};
+  const bad = p.error || i.error || e.error || sp.error;
+  if (bad) return toast('Не удалось загрузить данные: ' + bad.message);
+  S = {projects:p.data, items:i.data, entries:e.data, suppliers:sp.data};
   if (cur !== 'all' && !S.projects.some(x => x.id === cur)) cur = 'all';
   render();
 }
@@ -220,7 +231,7 @@ function subscribe() {
 }
 
 async function start() { renderShell(); await load(); subscribe(); }
-function stop() { if (chan) { db.removeChannel(chan); chan = null; } S = {projects:[], items:[], entries:[]}; live = false; }
+function stop() { if (chan) { db.removeChannel(chan); chan = null; } S = {projects:[], items:[], entries:[], suppliers:[]}; live = false; }
 
 async function write(p) {
   const {error} = await p;
@@ -235,13 +246,13 @@ function renderShell() {
   <main class="main"><div class="top"><h1 id="ttl"></h1><div class="row"><select id="proj" aria-label="Проект"></select>
   <button class="p" id="addOp">${ic('plus')}Операция</button><button class="g" id="thm" aria-label="Тема">${ic('theme')}</button><button class="g" id="out" title="Выйти" aria-label="Выйти">${ic('out')}</button></div></div>
   <div id="view"></div></main></div>`;
-  $('#addOp').onclick = opDialog;
+  $('#addOp').onclick = () => opDialog();
   $('#out').onclick = () => db.auth.signOut();
   $('#thm').onclick = cycleTheme; applyTheme();
   if (MX) $('#out').style.display = 'none';
   $('#proj').onchange = e => { cur = e.target.value; render(); };
   $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; armed = ''; render(); } };
-  $('#view').onclick = viewClick;
+  $('#view').onclick = viewClick; $('#view').onchange = filt; $('#view').oninput = e => { if (e.target.id === 'fq') filt(e); };
 }
 
 function render() {
@@ -250,9 +261,10 @@ function render() {
   document.querySelectorAll('#view input,#view select').forEach(el => { if (el.id) keep[el.id] = el.value; });
   $('#proj').innerHTML = '<option value="all">Все проекты</option>' + S.projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   $('#proj').value = cur;
+  $('#catList').innerHTML = cats().map(c => `<option value="${esc(c)}">`).join('');
   $('#nav').innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(k)}${t}</button>`).join('');
   $('#ttl').textContent = TABS.find(t => t[0] === tab)[1];
-  $('#view').innerHTML = ({stock:vStock, log:vLog, items:vItems, projects:vProjects})[tab]();
+  $('#view').innerHTML = ({stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers})[tab]();
   labelCells();
   Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
   if (act) { const el = document.getElementById(act); if (el && el.closest('#view')) el.focus(); }
@@ -260,108 +272,261 @@ function render() {
 
 const delBtn = (k, label = 'Удалить') => `<button class="x" data-del="${k}">${armed === k ? 'Точно?' : label}</button>`;
 
+const today = () => new Date().toLocaleDateString('sv-SE');
+const KIND = {buy:'Закупка', use:'Списание', tin:'Перенос: приход', tout:'Перенос: расход'};
+const isIn = k => k === 'buy' || k === 'tin';
+const editBtn = k => `<button class="g" data-edit="${k}">Изменить</button>`;
+const cats = () => [...new Set(S.items.map(i => i.category).filter(Boolean))].sort();
+const dfmt = d => new Date(d + 'T00:00').toLocaleDateString('ru-RU');
+
+const ITEM_KINDS = {material:'Материал', tool:'Инструмент', equipment:'Оборудование'};
+const supName = e => { const s = S.suppliers.find(x => x.id === e.supplier_id); return s ? s.name : (e.supplier || ''); };
+// минимум в единицах измерения: большее из «минимума» и «минимума в упаковках × размер упаковки»
+const effMin = i => Math.max(+i.min_stock || 0, (+i.min_packs || 0) * (+i.pack_size || 0));
+// низкий остаток: не больше минимума (последняя упаковка тоже считается)
+const isLow = (i, left) => { const m = effMin(i); return m > 0 && left <= m; };
+const packText = (i, left) => { const ps = +i.pack_size; if (!(ps > 0) || !i.pack_name) return '';
+  const n = Math.floor(left / ps + 1e-9), r = Math.round((left - n * ps) * 100) / 100;
+  return `${n} ${i.pack_name}` + (r > 0 ? ` + ${fmt(r)} ${i.unit}` : ''); };
+const minText = i => { const m = effMin(i); if (!m) return '—';
+  return `${fmt(m)} ${i.unit}` + (+i.min_packs > 0 && i.pack_name ? ` (${fmt(i.min_packs)} ${i.pack_name})` : ''); };
+
+function bar() {
+  return `<div class="fbar"><input id="fq" type="search" placeholder="Поиск: позиция, поставщик, заметка" value="${esc(F.q)}">
+  <select id="fcat" aria-label="Категория"><option value="">Все категории</option>${cats().map(c => `<option ${c === F.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  <input id="ffrom" type="date" value="${F.from}" aria-label="С даты"><input id="fto" type="date" value="${F.to}" aria-label="По дату">
+  <input id="fmon" type="month" aria-label="Месяц" title="Выбрать месяц">
+  <button data-act="reset">Сбросить</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
+}
+
+function filt(e) {
+  const t = e.target;
+  if (t.id === 'fq') F.q = t.value;
+  else if (t.id === 'fcat') F.cat = t.value;
+  else if (t.id === 'ffrom' || t.id === 'fto') { F[t.id === 'ffrom' ? 'from' : 'to'] = t.value; $('#fmon').value = ''; }
+  else if (t.id === 'fmon' && t.value) {
+    const [y, m] = t.value.split('-').map(Number);
+    F.from = t.value + '-01'; F.to = t.value + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+  } else return;
+  render();
+}
+
 function vStock() {
-  const m = {}, list = ops();
-  list.forEach(e => {
-    const r = m[e.item_id] || (m[e.item_id] = {b:0, u:0, s:0});
-    if (e.kind === 'buy') { r.b += +e.qty; r.s += cost(e); } else r.u += +e.qty;
+  const list = ops().filter(e => cur !== 'all' || (e.kind !== 'tin' && e.kind !== 'tout'));
+  const P = {}, A = {};
+  list.forEach(e => { const r = P[e.item_id] || (P[e.item_id] = {s:0}); r.s += cost(e); });
+  S.entries.forEach(e => {
+    if (cur !== 'all' && e.project_id !== cur) return;
+    if (cur === 'all' && (e.kind === 'tin' || e.kind === 'tout')) return;
+    const r = A[e.item_id] || (A[e.item_id] = {b:0, u:0});
+    if (isIn(e.kind)) r.b += +e.qty; else r.u += +e.qty;
   });
-  const rows = S.items.filter(i => m[i.id]).map(i => ({i, r:m[i.id], left:m[i.id].b - m[i.id].u}));
-  const low = rows.filter(x => x.i.min_stock > 0 && x.left < x.i.min_stock).length;
+  const q = F.q.toLowerCase();
+  const rows = S.items.filter(i => A[i.id] && (!F.cat || i.category === F.cat) && (!q || i.name.toLowerCase().includes(q)))
+    .map(i => ({i, b:A[i.id].b, u:A[i.id].u, left:A[i.id].b - A[i.id].u, s:(P[i.id] || {s:0}).s}));
+  const low = rows.filter(x => isLow(x.i, x.left)).length;
   const total = list.reduce((s, e) => s + cost(e), 0);
-  const hero = `<div class="hero"><div class="k big"><b>${money(total)}</b><span>Потрачено</span></div>
+  const Pj = S.projects.find(p => p.id === cur);
+  const bud = Pj && Pj.budget > 0 ? `<span style="display:block">Бюджет ${money(Pj.budget)}, израсходовано ${Math.round(total / Pj.budget * 100)}%</span>` : '';
+  const hero = `<div class="hero"><div class="k big"><b>${money(total)}</b><span style="display:block">Потрачено${F.from || F.to ? ' за период' : ''}</span>${bud}</div>
    <div class="k"><b>${list.filter(e => e.kind === 'buy').length}</b><span>Закупок</span></div>
    <div class="k"><b>${rows.length}</b><span>Позиций в учёте</span></div>
-   <div class="k"><b class="${low ? 'w' : ''}">${low}</b><span>Ниже минимума</span></div></div>`;
+   <div class="k"><b class="${low ? 'w' : ''}">${low}</b><span>Низкий остаток</span></div></div>`;
   const recent = list.slice(0, 7).map(e => { const i = item(e.item_id);
-    return `<li><b>${esc(i.name)}</b><span>${e.kind === 'buy' ? '+' : '−'}${fmt(e.qty)} ${esc(i.unit)}</span>
-    <div class="tag">${esc(new Date(e.date + 'T00:00').toLocaleDateString('ru-RU'))}, ${esc(pname(e.project_id))}</div></li>`; }).join('');
-  if (!rows.length) return hero + `<div class="card empty">Операций пока нет. Создайте проект и позиции, затем внесите первую закупку.</div>`;
-  return hero + `<div class="split"><div class="card"><table><thead><tr><th>Позиция</th><th>Остаток от закупленного</th><th class="n">Остаток</th><th class="n">Сумма</th></tr></thead><tbody>` +
-    rows.map(({i, r, left}) => {
-      const isLow = i.min_stock > 0 && left < i.min_stock, pct = r.b > 0 ? Math.max(0, Math.min(100, left / r.b * 100)) : 0;
-      return `<tr><td>${esc(i.name)}<div class="tag">${i.kind === 'tool' ? 'Инструмент' : 'Материал'}</div></td>
-      <td><div class="bar ${isLow ? 'low' : ''}"><i style="width:${pct}%"></i></div><div class="tag">закуплено ${fmt(r.b)}, списано ${fmt(r.u)}</div></td>
-      <td class="n"><b>${fmt(left)} ${esc(i.unit)}</b>${isLow ? `<div><span class="chip">минимум ${fmt(i.min_stock)}</span></div>` : ''}</td>
-      <td class="n">${money(r.s)}</td></tr>`;
+    return `<li><b>${esc(i.name)}</b><span>${isIn(e.kind) ? '+' : '−'}${fmt(e.qty)} ${esc(i.unit)}</span><div class="tag">${dfmt(e.date)}, ${esc(pname(e.project_id))}</div></li>`; }).join('');
+  if (!rows.length) return bar() + hero + '<div class="card empty">Ничего не найдено. Измените фильтры или внесите операцию.</div>';
+  return bar() + hero + `<div class="split"><div class="card"><table><thead><tr><th>Позиция</th><th>Остаток от прихода</th><th class="n">Остаток</th><th class="n">Сумма${F.from || F.to ? ' за период' : ''}</th></tr></thead><tbody>` +
+    rows.map(({i, b, u, left, s}) => {
+      const lw = isLow(i, left), pct = b > 0 ? Math.max(0, Math.min(100, left / b * 100)) : 0;
+      return `<tr><td>${esc(i.name)}<div class="tag">${ITEM_KINDS[i.kind] || 'Материал'}${i.category ? ' · ' + esc(i.category) : ''}</div></td>
+      <td><div class="bar ${lw ? 'low' : ''}"><i style="width:${pct}%"></i></div><div class="tag">приход ${fmt(b)}, расход ${fmt(u)}</div></td>
+      <td class="n"><b>${fmt(left)} ${esc(i.unit)}</b>${packText(i, left) ? `<div class="tag">${esc(packText(i, left))}</div>` : ''}${lw ? `<div><span class="chip">${left < effMin(i) ? 'ниже минимума' : 'на минимуме'} ${esc(minText(i))}</span></div>` : ''}</td>
+      <td class="n">${money(s)}</td></tr>`;
     }).join('') + `</tbody></table></div><aside class="recent card"><h3>Последние операции</h3><ul>${recent}</ul></aside></div>`;
 }
 
 function vLog() {
   const list = ops();
-  if (!list.length) return '<div class="card empty">Журнал пуст.</div>';
-  return `<div class="card"><table><thead><tr><th>Дата</th><th>Что</th><th>Проект</th><th class="n">Количество</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
-    list.map(e => { const i = item(e.item_id);
-      return `<tr><td>${esc(new Date(e.date + 'T00:00').toLocaleDateString('ru-RU'))}</td>
-      <td>${esc(i.name)}<div class="tag">${e.kind === 'buy' ? 'Закупка' + (e.supplier ? ', ' + esc(e.supplier) : '') : 'Списание'}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
-      <td>${esc(pname(e.project_id))}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}</td>
-      <td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td><td>${delBtn('entries:' + e.id)}</td></tr>`; }).join('') + `</tbody></table></div>`;
+  if (!list.length) return bar() + '<div class="card empty">Операций нет.</div>';
+  return bar() + `<div class="card"><table><thead><tr><th>Дата</th><th>Что</th><th>Проект</th><th class="n">Количество</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
+    list.slice(0, 300).map(e => { const i = item(e.item_id);
+      return `<tr><td>${esc(dfmt(e.date))}</td><td>${esc(i.name)}<div class="tag">${KIND[e.kind]}${supName(e) ? ', ' + esc(supName(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
+      <td>${esc(pname(e.project_id))}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}</td><td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td>
+      <td style="white-space:nowrap">${e.link_id ? '' : editBtn('entries:' + e.id)}${delBtn('entries:' + e.id)}</td></tr>`; }).join('') +
+    `</tbody></table></div>${list.length > 300 ? '<p class="tag">Показаны первые 300 записей. Сузьте фильтры, чтобы увидеть остальные.</p>' : ''}`;
 }
 
 function vItems() {
-  return `<div class="add"><input id="inName" placeholder="Название, например цемент М500" style="flex:2 1 220px">
-  <input id="inUnit" placeholder="Ед. изм." style="flex:0 1 100px"><select id="inKind" style="flex:0 1 140px"><option value="material">Материал</option><option value="tool">Инструмент</option></select>
-  <input id="inMin" type="number" min="0" step="any" placeholder="Мин. остаток" style="flex:0 1 130px"><button class="p" data-act="addItem">Добавить</button></div>` +
-  (S.items.length ? `<div class="card"><table><thead><tr><th>Название</th><th>Тип</th><th class="n">Мин. остаток</th><th></th></tr></thead><tbody>` +
-   S.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.kind === 'tool' ? 'Инструмент' : 'Материал'}, ${esc(i.unit)}</td><td class="n">${i.min_stock > 0 ? fmt(i.min_stock) : '—'}</td>
-   <td>${delBtn('items:' + i.id)}</td></tr>`).join('') + `</tbody></table></div>` : '<div class="card empty">Добавьте материалы и инструменты, которые вы закупаете.</div>');
+  return `<div class="add"><button class="p" data-act="addItem">Добавить позицию</button></div>` +
+  (S.items.length ? `<div class="card"><table><thead><tr><th>Название</th><th>Тип</th><th>Категория</th><th>Упаковка</th><th class="n">Минимум</th><th></th></tr></thead><tbody>` +
+   S.items.map(i => `<tr><td>${esc(i.name)}</td><td>${ITEM_KINDS[i.kind] || 'Материал'}, ${esc(i.unit)}</td><td>${esc(i.category || '—')}</td>
+   <td>${+i.pack_size > 0 ? `1 ${esc(i.pack_name || 'уп.')} = ${fmt(i.pack_size)} ${esc(i.unit)}` : '—'}</td>
+   <td class="n">${esc(minText(i))}</td><td style="white-space:nowrap">${editBtn('items:' + i.id)}${delBtn('items:' + i.id)}</td></tr>`).join('') + `</tbody></table></div>` : '<div class="card empty">Добавьте материалы, инструменты и оборудование, которые вы закупаете.</div>');
+}
+
+function vSuppliers() {
+  return `<div class="add"><button class="p" data-act="addSup">Добавить поставщика</button></div>` +
+  (S.suppliers.length ? `<div class="card"><table><thead><tr><th>Поставщик</th><th>Контакты</th><th class="n">Закупок</th><th class="n">На сумму</th><th></th></tr></thead><tbody>` +
+   S.suppliers.map(s => { const o = S.entries.filter(e => e.supplier_id === s.id && e.kind === 'buy');
+     return `<tr><td>${esc(s.name)}${s.note ? `<div class="tag">${esc(s.note)}</div>` : ''}</td><td>${esc(s.phone || '—')}</td><td class="n">${o.length}</td>
+     <td class="n">${money(o.reduce((a, e) => a + cost(e), 0))}</td><td style="white-space:nowrap">${editBtn('suppliers:' + s.id)}${delBtn('suppliers:' + s.id)}</td></tr>`; }).join('') + `</tbody></table></div>`
+   : '<div class="card empty">Добавьте поставщиков здесь или прямо при внесении закупки.</div>');
+}
+
+async function ensureSupplier(name) {
+  const ex = S.suppliers.find(x => x.name.toLowerCase() === name.toLowerCase()); if (ex) return ex.id;
+  const r = await db.from('suppliers').insert({name}).select('id').single();
+  if (r.error) { toast(r.error.message); return null; }
+  return r.data.id;
 }
 
 function vProjects() {
-  return `<div class="add"><input id="inProj" placeholder="Название проекта или объекта"><button class="p" data-act="addProj">Добавить</button></div>` +
-  (S.projects.length ? `<div class="card"><table><thead><tr><th>Проект</th><th class="n">Операций</th><th class="n">Потрачено</th><th></th></tr></thead><tbody>` +
-   S.projects.map(p => { const o = S.entries.filter(e => e.project_id === p.id);
-     return `<tr><td>${esc(p.name)}</td><td class="n">${o.length}</td><td class="n">${money(o.reduce((s, e) => s + cost(e), 0))}</td>
-     <td>${delBtn('projects:' + p.id, 'Удалить')}</td></tr>`; }).join('') + `</tbody></table></div>` : '<div class="card empty">Создайте первый проект.</div>');
+  return `<div class="add"><input id="inProj" placeholder="Название проекта или объекта" style="flex:2 1 220px"><input id="inBud" type="number" min="0" step="any" placeholder="Бюджет, ₽" style="flex:1 1 140px">
+  <button class="p" data-act="addProj">Добавить</button></div>` +
+  (S.projects.length ? `<div class="card"><table><thead><tr><th>Проект</th><th class="n">Бюджет</th><th>Расход бюджета</th><th class="n">Потрачено</th><th></th></tr></thead><tbody>` +
+   S.projects.map(p => { const sp = S.entries.filter(e => e.project_id === p.id).reduce((s, e) => s + cost(e), 0), b = +p.budget || 0, pct = b ? sp / b * 100 : 0;
+     return `<tr><td>${esc(p.name)}</td><td class="n">${b ? money(b) : '—'}</td>
+     <td>${b ? `<div class="bar ${pct > 100 ? 'low' : ''}"><i style="width:${Math.min(100, pct)}%"></i></div><div class="tag">${Math.round(pct)}%${pct > 100 ? ', перерасход ' + money(sp - b) : ''}</div>` : '<span class="tag">без бюджета</span>'}</td>
+     <td class="n">${money(sp)}</td><td style="white-space:nowrap">${editBtn('projects:' + p.id)}${delBtn('projects:' + p.id)}</td></tr>`; }).join('') + `</tbody></table></div>` : '<div class="card empty">Создайте первый проект.</div>');
 }
 
 async function viewClick(e) {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.del) {
-    if (armed !== t.dataset.del) { armed = t.dataset.del; return render(); }
-    const [tbl, id] = t.dataset.del.split(':'); armed = '';
+  const D = t.dataset;
+  if (D.del) {
+    if (armed !== D.del) { armed = D.del; return render(); }
+    const [tbl, id] = D.del.split(':'); armed = '';
+    const en = tbl === 'entries' ? S.entries.find(x => x.id === id) : null;
+    if (en && en.link_id) return write(db.from('entries').delete().eq('link_id', en.link_id));
     return write(db.from(tbl).delete().eq('id', id));
   }
-  if (t.dataset.act === 'addItem') {
-    const name = $('#inName').value.trim(); if (!name) return $('#inName').focus();
-    const ok = await write(db.from('items').insert({name, unit:$('#inUnit').value.trim() || 'шт', kind:$('#inKind').value, min_stock:+$('#inMin').value || 0}));
-    if (ok) ['#inName', '#inUnit', '#inMin'].forEach(s => $(s).value = '');
+  if (D.edit) {
+    const [tbl, id] = D.edit.split(':');
+    if (tbl === 'entries') return opDialog(S.entries.find(x => x.id === id));
+    if (tbl === 'items') return itemDialog(S.items.find(x => x.id === id));
+    if (tbl === 'suppliers') return supplierDialog(S.suppliers.find(x => x.id === id));
+    if (tbl === 'projects') return editProject(S.projects.find(x => x.id === id));
   }
-  if (t.dataset.act === 'addProj') {
+  if (D.act === 'export') return exportXlsx();
+  if (D.act === 'reset') {
+    ['fq', 'fcat', 'ffrom', 'fto', 'fmon'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
+    F = {q:'', cat:'', from:'', to:''}; return render();
+  }
+  if (D.act === 'addItem') return itemDialog();
+  if (D.act === 'addSup') return supplierDialog();
+  if (D.act === 'addProj') {
     const name = $('#inProj').value.trim(); if (!name) return $('#inProj').focus();
-    const ok = await write(db.from('projects').insert({name})); if (ok) $('#inProj').value = '';
+    const ok = await write(db.from('projects').insert({name, budget:+$('#inBud').value || 0}));
+    if (ok) { $('#inProj').value = ''; $('#inBud').value = ''; }
   }
 }
 
-// ---------- Новая операция ----------
-function opDialog() {
-  if (!S.projects.length) { tab = 'projects'; render(); return toast('Сначала создайте проект.'); }
-  if (!S.items.length) { tab = 'items'; render(); return toast('Сначала добавьте позиции.'); }
-  const d = $('#dlg'); let kind = 'buy';
-  d.innerHTML = `<h2>Новая операция</h2><div class="seg"><button data-k="buy" aria-pressed="true">Закупка</button><button data-k="use" aria-pressed="false">Списание</button></div>
-  <label>Проект</label><select id="oP">${S.projects.map(p => `<option value="${p.id}" ${p.id === cur ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-  <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}">${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
-  <label>Количество</label><input id="oQ" type="number" min="0" step="any" inputmode="decimal">
-  <div id="buyF"><label>Цена за единицу, ₽</label><input id="oPr" type="number" min="0" step="any" inputmode="decimal">
-  <label>Поставщик</label><input id="oS"></div>
-  <label>Дата</label><input id="oD" type="date" value="${new Date().toLocaleDateString('sv-SE')}">
-  <label>Заметка</label><input id="oN"><p class="err" id="oErr"></p>
-  <div class="foot"><button id="oC">Отмена</button><button class="p" id="oOk">Сохранить</button></div>`;
-  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-    kind = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    $('#buyF').style.display = kind === 'buy' ? '' : 'none';
-  });
-  $('#oC').onclick = () => d.close();
-  $('#oOk').onclick = async () => {
-    const qty = +$('#oQ').value, price = +$('#oPr').value;
-    if (!(qty > 0)) return $('#oErr').textContent = 'Укажите количество больше нуля.';
-    if (kind === 'buy' && $('#oPr').value === '') return $('#oErr').textContent = 'Укажите цену за единицу.';
-    $('#oOk').disabled = true;
-    const ok = await write(db.from('entries').insert({kind, project_id:$('#oP').value, item_id:$('#oI').value, qty,
-      price:kind === 'buy' ? price : 0, supplier:kind === 'buy' ? $('#oS').value.trim() : '', date:$('#oD').value, note:$('#oN').value.trim()}));
-    if (ok) { d.close(); tab = 'stock'; render(); } else $('#oOk').disabled = false;
+// ---------- Диалоги ----------
+function formDialog(title, fields, vals, save) {
+  const d = $('#dlg');
+  d.innerHTML = `<h2>${title}</h2>` + fields.map(f => `<label>${f.l}</label>` + (f.o
+    ? `<select data-f="${f.k}">${f.o.map(o => `<option value="${o[0]}" ${o[0] === vals[f.k] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`
+    : `<input data-f="${f.k}" type="${f.t || 'text'}" ${f.t === 'number' ? 'min="0" step="any"' : ''} ${f.list ? 'list="catList"' : ''} value="${esc(vals[f.k] ?? '')}">`)).join('') +
+    `<p class="err" id="fe"></p><div class="foot"><button id="fc">Отмена</button><button class="p" id="fs">Сохранить</button></div>`;
+  $('#fc').onclick = () => d.close();
+  $('#fs').onclick = async () => {
+    const v = {}; d.querySelectorAll('[data-f]').forEach(el => v[el.dataset.f] = el.value);
+    const err = await save(v); if (err) $('#fe').textContent = err; else d.close();
   };
   d.showModal();
+}
+function itemDialog(i) {
+  formDialog(i ? 'Изменить позицию' : 'Новая позиция', [
+    {k:'name', l:'Название'}, {k:'kind', l:'Тип', o:Object.entries(ITEM_KINDS)},
+    {k:'unit', l:'Единица измерения (шт, м, кг…)'}, {k:'category', l:'Категория', list:1},
+    {k:'min_stock', l:'Минимальный остаток, в единицах измерения', t:'number'},
+    {k:'pack_name', l:'Упаковка: катушка, мешок, бухта (необязательно)'},
+    {k:'pack_size', l:'Сколько единиц в одной упаковке (например, 100 м)', t:'number'},
+    {k:'min_packs', l:'Минимальный остаток в упаковках (например, 1)', t:'number'}], i || {kind:'material', unit:'шт'}, async v => {
+    if (!v.name.trim()) return 'Укажите название.';
+    if (+v.min_packs > 0 && !(+v.pack_size > 0)) return 'Для минимума в упаковках укажите, сколько единиц в упаковке.';
+    const row = {name:v.name.trim(), kind:v.kind, unit:v.unit.trim() || 'шт', category:v.category.trim(), min_stock:+v.min_stock || 0,
+      pack_name:v.pack_name.trim(), pack_size:+v.pack_size || 0, min_packs:+v.min_packs || 0};
+    await write(i ? db.from('items').update(row).eq('id', i.id) : db.from('items').insert(row));
+  });
+}
+function supplierDialog(s) {
+  formDialog(s ? 'Изменить поставщика' : 'Новый поставщик', [{k:'name', l:'Название'}, {k:'phone', l:'Телефон или контакт'}, {k:'note', l:'Заметка'}], s || {}, async v => {
+    const name = v.name.trim(); if (!name) return 'Укажите название.';
+    if (S.suppliers.some(x => x.id !== (s && s.id) && x.name.toLowerCase() === name.toLowerCase())) return 'Такой поставщик уже есть.';
+    const row = {name, phone:v.phone.trim(), note:v.note.trim()};
+    await write(s ? db.from('suppliers').update(row).eq('id', s.id) : db.from('suppliers').insert(row));
+  });
+}
+function editProject(p) {
+  formDialog('Изменить проект', [{k:'name', l:'Название'}, {k:'budget', l:'Бюджет, ₽', t:'number'}], p, async v => {
+    if (!v.name.trim()) return 'Укажите название.';
+    await write(db.from('projects').update({name:v.name.trim(), budget:+v.budget || 0}).eq('id', p.id));
+  });
+}
+
+function opDialog(ed) {
+  if (!S.projects.length) { tab = 'projects'; render(); return toast('Сначала создайте проект.'); }
+  if (!S.items.length) { tab = 'items'; render(); return toast('Сначала добавьте позиции.'); }
+  const d = $('#dlg'); let kind = ed ? ed.kind : 'buy';
+  const pv = ed ? ed.project_id : (cur !== 'all' ? cur : S.projects[0].id);
+  const popt = sel => S.projects.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const other = (S.projects.find(p => p.id !== pv) || {}).id;
+  d.innerHTML = `<h2>${ed ? 'Изменить операцию' : 'Новая операция'}</h2>` +
+  (ed ? '' : `<div class="seg">${[['buy', 'Закупка'], ['use', 'Списание'], ['move', 'Перенос']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`) +
+  `<label id="lP">Проект</label><select id="oP">${popt(pv)}</select>
+  <div id="mvF" style="display:none"><label>В проект</label><select id="oT">${popt(other)}</select></div>
+  <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}" ${ed && ed.item_id === i.id ? 'selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
+  <label>Количество</label><input id="oQ" type="number" min="0" step="any" inputmode="decimal" value="${ed ? ed.qty : ''}">
+  <div id="buyF"><label>Цена за единицу, ₽</label><input id="oPr" type="number" min="0" step="any" inputmode="decimal" value="${ed ? ed.price : ''}">
+  <label>Поставщик</label><select id="oSup"><option value="">Не указан</option>${S.suppliers.map(x => `<option value="${x.id}" ${ed && ed.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Новый поставщик…</option></select><input id="oSupN" placeholder="Название нового поставщика" style="display:none;margin-top:6px">${ed && ed.supplier && !ed.supplier_id ? `<div class="tag">Ранее указано: ${esc(ed.supplier)}</div>` : ''}</div>
+  <label>Дата</label><input id="oD" type="date" value="${ed ? ed.date : today()}">
+  <label>Заметка</label><input id="oN" value="${esc(ed ? ed.note : '')}"><p class="err" id="oErr"></p>
+  <div class="foot"><button id="oC">Отмена</button><button class="p" id="oOk">Сохранить</button></div>`;
+  const sync = () => { $('#buyF').style.display = kind === 'buy' ? '' : 'none'; $('#mvF').style.display = kind === 'move' ? '' : 'none'; $('#lP').textContent = kind === 'move' ? 'Из проекта' : 'Проект'; };
+  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); sync(); });
+  sync();
+  $('#oSup').onchange = () => { const nw = $('#oSup').value === '__new'; $('#oSupN').style.display = nw ? '' : 'none'; if (nw) $('#oSupN').focus(); };
+  $('#oC').onclick = () => d.close();
+  $('#oOk').onclick = async () => {
+    const qty = +$('#oQ').value, price = +$('#oPr').value, err = m => $('#oErr').textContent = m;
+    if (!(qty > 0)) return err('Укажите количество больше нуля.');
+    if (kind === 'buy' && $('#oPr').value === '') return err('Укажите цену за единицу.');
+    const from = $('#oP').value, to = $('#oT').value, item_id = $('#oI').value;
+    if (kind === 'move' && (from === to || !to)) return err('Выберите два разных проекта.');
+    const base = {item_id, qty, date:$('#oD').value || today(), note:$('#oN').value.trim()};
+    $('#oOk').disabled = true;
+    let supplier_id = null;
+    if (kind === 'buy') { const sv = $('#oSup').value;
+      if (sv === '__new') { const nm = $('#oSupN').value.trim(); if (nm) { supplier_id = await ensureSupplier(nm); if (!supplier_id) return $('#oOk').disabled = false; } }
+      else supplier_id = sv || null; }
+    let ok;
+    if (ed) ok = await write(db.from('entries').update({...base, project_id:from, price:kind === 'buy' ? price : 0, supplier_id, supplier:(!supplier_id && kind === 'buy') ? ed.supplier : ''}).eq('id', ed.id));
+    else if (kind === 'move') { const link_id = crypto.randomUUID();
+      ok = await write(db.from('entries').insert([{...base, kind:'tout', project_id:from, link_id}, {...base, kind:'tin', project_id:to, link_id}])); }
+    else ok = await write(db.from('entries').insert({...base, kind, project_id:from, price:kind === 'buy' ? price : 0, supplier_id, supplier:''}));
+    if (!ok) return $('#oOk').disabled = false;
+    if (!ed && (kind === 'use' || kind === 'move')) db.functions.invoke('low-stock-notify', {body:{item_id, project_id:from, qty}}).catch(() => {});
+    d.close(); tab = 'stock'; render();
+  };
+  d.showModal();
+}
+
+// ---------- Выгрузка в Excel ----------
+function exportXlsx() {
+  if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
+  const list = ops(), P = S.projects.filter(p => cur === 'all' || p.id === cur);
+  const log = list.map(e => { const i = item(e.item_id); return {'Дата':e.date, 'Операция':KIND[e.kind], 'Проект':pname(e.project_id), 'Позиция':i.name, 'Категория':i.category || '',
+    'Количество':+e.qty, 'Ед.':i.unit, 'Цена':+e.price || 0, 'Сумма':cost(e), 'Поставщик':supName(e), 'Заметка':e.note || ''}; });
+  const stockRows = [];
+  P.forEach(p => S.items.forEach(i => { let b = 0, u = 0;
+    S.entries.forEach(e => { if (e.project_id === p.id && e.item_id === i.id) { if (isIn(e.kind)) b += +e.qty; else u += +e.qty; } });
+    if (b || u) stockRows.push({'Проект':p.name, 'Позиция':i.name, 'Категория':i.category || '', 'Приход':b, 'Расход':u, 'Остаток':b - u, 'Ед.':i.unit, 'Минимум':effMin(i)}); }));
+  const projRows = P.map(p => { const sp = list.filter(e => e.project_id === p.id).reduce((s, e) => s + cost(e), 0), b = +p.budget || 0;
+    return {'Проект':p.name, 'Бюджет':b, 'Потрачено за период':sp, 'Остаток бюджета':b ? b - sp : ''}; });
+  const wb = XLSX.utils.book_new();
+  [['Журнал', log], ['Остатки', stockRows], ['Проекты', projRows]].forEach(([n, r]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r.length ? r : [{'Нет данных':''}]), n));
+  XLSX.writeFile(wb, 'stroyuchet_' + (F.from || 'all') + '_' + (F.to || 'all') + '.xlsx');
 }
 
 // ---------- Тема и адаптация ----------
