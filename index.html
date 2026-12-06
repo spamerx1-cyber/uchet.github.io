@@ -127,6 +127,10 @@ svg .f{fill:currentColor}
 .fbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .fbar input[type=search]{flex:2 1 220px;width:auto}.fbar select,.fbar input[type=date],.fbar input[type=month]{flex:0 1 150px;width:auto}
 .fbar button{flex:none}
+.qrow{display:flex;gap:8px}.qrow input{flex:1 1 auto}.qrow select{flex:0 0 38%;width:auto}
+.paybar{display:flex;gap:8px;flex-wrap:wrap;margin:-6px 0 16px}
+.chip2{background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+.fbar select#fpay{flex:0 1 200px}
 </style>
 </head>
 <body>
@@ -161,11 +165,12 @@ let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[]}, tab 
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
-let F = {q:'', cat:'', from:'', to:''};
+let F = {q:'', cat:'', pay:'', from:'', to:''};
 const matches = e => { const i = item(e.item_id); if (F.cat && i.category !== F.cat) return false;
+  if (F.pay && (e.kind !== 'buy' || (e.payment || 'none') !== F.pay)) return false;
   return !F.q || (i.name + ' ' + supName(e) + ' ' + (e.note || '')).toLowerCase().includes(F.q.toLowerCase()); };
 const ops = () => S.entries.filter(e => (cur === 'all' || e.project_id === cur) && (!F.from || e.date >= F.from) && (!F.to || e.date <= F.to) && matches(e));
-const cost = e => e.kind === 'buy' ? e.qty * e.price : 0;
+const cost = e => e.kind === 'buy' ? Math.round(e.qty * e.price * 100) / 100 : 0;
 
 function toast(t) {
   const el = $('#toast'); el.textContent = t; el.style.display = 'block';
@@ -279,6 +284,7 @@ const editBtn = k => `<button class="g" data-edit="${k}">Изменить</butto
 const cats = () => [...new Set(S.items.map(i => i.category).filter(Boolean))].sort();
 const dfmt = d => new Date(d + 'T00:00').toLocaleDateString('ru-RU');
 
+const PAY = {cash:'Наличными', transfer:'Банковский перевод', account:'Расчётный счёт организации'};
 const ITEM_KINDS = {material:'Материал', tool:'Инструмент', equipment:'Оборудование'};
 const supName = e => { const s = S.suppliers.find(x => x.id === e.supplier_id); return s ? s.name : (e.supplier || ''); };
 // минимум в единицах измерения: большее из «минимума» и «минимума в упаковках × размер упаковки»
@@ -294,6 +300,7 @@ const minText = i => { const m = effMin(i); if (!m) return '—';
 function bar() {
   return `<div class="fbar"><input id="fq" type="search" placeholder="Поиск: позиция, поставщик, заметка" value="${esc(F.q)}">
   <select id="fcat" aria-label="Категория"><option value="">Все категории</option>${cats().map(c => `<option ${c === F.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+  <select id="fpay" aria-label="Оплата"><option value="">Любая оплата</option>${Object.entries(PAY).map(([k, t]) => `<option value="${k}" ${k === F.pay ? 'selected' : ''}>${t}</option>`).join('')}<option value="none" ${F.pay === 'none' ? 'selected' : ''}>Способ не указан</option></select>
   <input id="ffrom" type="date" value="${F.from}" aria-label="С даты"><input id="fto" type="date" value="${F.to}" aria-label="По дату">
   <input id="fmon" type="month" aria-label="Месяц" title="Выбрать месяц">
   <button data-act="reset">Сбросить</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
@@ -303,6 +310,7 @@ function filt(e) {
   const t = e.target;
   if (t.id === 'fq') F.q = t.value;
   else if (t.id === 'fcat') F.cat = t.value;
+  else if (t.id === 'fpay') F.pay = t.value;
   else if (t.id === 'ffrom' || t.id === 'fto') { F[t.id === 'ffrom' ? 'from' : 'to'] = t.value; $('#fmon').value = ''; }
   else if (t.id === 'fmon' && t.value) {
     const [y, m] = t.value.split('-').map(Number);
@@ -332,10 +340,12 @@ function vStock() {
    <div class="k"><b>${list.filter(e => e.kind === 'buy').length}</b><span>Закупок</span></div>
    <div class="k"><b>${rows.length}</b><span>Позиций в учёте</span></div>
    <div class="k"><b class="${low ? 'w' : ''}">${low}</b><span>Низкий остаток</span></div></div>`;
+  const byPay = {}; list.forEach(e => { if (e.kind === 'buy') { const k = e.payment || 'none'; byPay[k] = (byPay[k] || 0) + cost(e); } });
+  const payLine = Object.keys(byPay).length ? `<div class="paybar">${Object.entries(byPay).map(([k, v]) => `<span class="chip2"><b>${money(v)}</b> ${esc(k === 'none' ? 'Способ не указан' : PAY[k])}</span>`).join('')}</div>` : '';
   const recent = list.slice(0, 7).map(e => { const i = item(e.item_id);
     return `<li><b>${esc(i.name)}</b><span>${isIn(e.kind) ? '+' : '−'}${fmt(e.qty)} ${esc(i.unit)}</span><div class="tag">${dfmt(e.date)}, ${esc(pname(e.project_id))}</div></li>`; }).join('');
-  if (!rows.length) return bar() + hero + '<div class="card empty">Ничего не найдено. Измените фильтры или внесите операцию.</div>';
-  return bar() + hero + `<div class="split"><div class="card"><table><thead><tr><th>Позиция</th><th>Остаток от прихода</th><th class="n">Остаток</th><th class="n">Сумма${F.from || F.to ? ' за период' : ''}</th></tr></thead><tbody>` +
+  if (!rows.length) return bar() + hero + payLine + '<div class="card empty">Ничего не найдено. Измените фильтры или внесите операцию.</div>';
+  return bar() + hero + payLine + `<div class="split"><div class="card"><table><thead><tr><th>Позиция</th><th>Остаток от прихода</th><th class="n">Остаток</th><th class="n">Сумма${F.from || F.to ? ' за период' : ''}</th></tr></thead><tbody>` +
     rows.map(({i, b, u, left, s}) => {
       const lw = isLow(i, left), pct = b > 0 ? Math.max(0, Math.min(100, left / b * 100)) : 0;
       return `<tr><td>${esc(i.name)}<div class="tag">${ITEM_KINDS[i.kind] || 'Материал'}${i.category ? ' · ' + esc(i.category) : ''}</div></td>
@@ -350,8 +360,8 @@ function vLog() {
   if (!list.length) return bar() + '<div class="card empty">Операций нет.</div>';
   return bar() + `<div class="card"><table><thead><tr><th>Дата</th><th>Что</th><th>Проект</th><th class="n">Количество</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
     list.slice(0, 300).map(e => { const i = item(e.item_id);
-      return `<tr><td>${esc(dfmt(e.date))}</td><td>${esc(i.name)}<div class="tag">${KIND[e.kind]}${supName(e) ? ', ' + esc(supName(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
-      <td>${esc(pname(e.project_id))}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}</td><td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td>
+      return `<tr><td>${esc(dfmt(e.date))}</td><td>${esc(i.name)}<div class="tag">${KIND[e.kind]}${e.kind === 'buy' && e.payment ? ' · ' + PAY[e.payment] : ''}${supName(e) ? ', ' + esc(supName(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
+      <td>${esc(pname(e.project_id))}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}${packText(i, e.qty) ? `<div class="tag">${esc(packText(i, e.qty))}</div>` : ''}</td><td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td>
       <td style="white-space:nowrap">${e.link_id ? '' : editBtn('entries:' + e.id)}${delBtn('entries:' + e.id)}</td></tr>`; }).join('') +
     `</tbody></table></div>${list.length > 300 ? '<p class="tag">Показаны первые 300 записей. Сузьте фильтры, чтобы увидеть остальные.</p>' : ''}`;
 }
@@ -409,8 +419,8 @@ async function viewClick(e) {
   }
   if (D.act === 'export') return exportXlsx();
   if (D.act === 'reset') {
-    ['fq', 'fcat', 'ffrom', 'fto', 'fmon'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
-    F = {q:'', cat:'', from:'', to:''}; return render();
+    ['fq', 'fcat', 'fpay', 'ffrom', 'fto', 'fmon'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
+    F = {q:'', cat:'', pay:'', from:'', to:''}; return render();
   }
   if (D.act === 'addItem') return itemDialog();
   if (D.act === 'addSup') return supplierDialog();
@@ -426,7 +436,7 @@ function formDialog(title, fields, vals, save) {
   const d = $('#dlg');
   d.innerHTML = `<h2>${title}</h2>` + fields.map(f => `<label>${f.l}</label>` + (f.o
     ? `<select data-f="${f.k}">${f.o.map(o => `<option value="${o[0]}" ${o[0] === vals[f.k] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`
-    : `<input data-f="${f.k}" type="${f.t || 'text'}" ${f.t === 'number' ? 'min="0" step="any"' : ''} ${f.list ? 'list="catList"' : ''} value="${esc(vals[f.k] ?? '')}">`)).join('') +
+    : `<input data-f="${f.k}" type="${f.t || 'text'}" ${f.t === 'number' ? 'min="0" step="any"' : ''} ${f.list ? 'list="catList"' : ''} value="${esc(vals[f.k] ?? '')}">`) + (f.h ? `<div class="tag">${f.h}</div>` : '')).join('') +
     `<p class="err" id="fe"></p><div class="foot"><button id="fc">Отмена</button><button class="p" id="fs">Сохранить</button></div>`;
   $('#fc').onclick = () => d.close();
   $('#fs').onclick = async () => {
@@ -439,10 +449,10 @@ function itemDialog(i) {
   formDialog(i ? 'Изменить позицию' : 'Новая позиция', [
     {k:'name', l:'Название'}, {k:'kind', l:'Тип', o:Object.entries(ITEM_KINDS)},
     {k:'unit', l:'Единица измерения (шт, м, кг…)'}, {k:'category', l:'Категория', list:1},
-    {k:'min_stock', l:'Минимальный остаток, в единицах измерения', t:'number'},
+    {k:'min_stock', l:'Минимальный остаток, в единицах измерения', t:'number', h:'Остаток считается низким, когда он не больше этого значения.'},
     {k:'pack_name', l:'Упаковка: катушка, мешок, бухта (необязательно)'},
     {k:'pack_size', l:'Сколько единиц в одной упаковке (например, 100 м)', t:'number'},
-    {k:'min_packs', l:'Минимальный остаток в упаковках (например, 1)', t:'number'}], i || {kind:'material', unit:'шт'}, async v => {
+    {k:'min_packs', l:'Минимальный остаток в упаковках (например, 0,5)', t:'number', h:'Если заполнены оба минимума, берётся большее значение.'}], i || {kind:'material', unit:'шт'}, async v => {
     if (!v.name.trim()) return 'Укажите название.';
     if (+v.min_packs > 0 && !(+v.pack_size > 0)) return 'Для минимума в упаковках укажите, сколько единиц в упаковке.';
     const row = {name:v.name.trim(), kind:v.kind, unit:v.unit.trim() || 'шт', category:v.category.trim(), min_stock:+v.min_stock || 0,
@@ -468,45 +478,78 @@ function editProject(p) {
 function opDialog(ed) {
   if (!S.projects.length) { tab = 'projects'; render(); return toast('Сначала создайте проект.'); }
   if (!S.items.length) { tab = 'items'; render(); return toast('Сначала добавьте позиции.'); }
+  if (ed && (ed.kind === 'tin' || ed.kind === 'tout')) return toast('Перенос нельзя изменить: удалите его и создайте заново.');
   const d = $('#dlg'); let kind = ed ? ed.kind : 'buy';
   const pv = ed ? ed.project_id : (cur !== 'all' ? cur : S.projects[0].id);
   const popt = sel => S.projects.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const other = (S.projects.find(p => p.id !== pv) || {}).id;
+  const r4 = x => Math.round(x * 1e4) / 1e4;
   d.innerHTML = `<h2>${ed ? 'Изменить операцию' : 'Новая операция'}</h2>` +
   (ed ? '' : `<div class="seg">${[['buy', 'Закупка'], ['use', 'Списание'], ['move', 'Перенос']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`) +
   `<label id="lP">Проект</label><select id="oP">${popt(pv)}</select>
   <div id="mvF" style="display:none"><label>В проект</label><select id="oT">${popt(other)}</select></div>
   <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}" ${ed && ed.item_id === i.id ? 'selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
-  <label>Количество</label><input id="oQ" type="number" min="0" step="any" inputmode="decimal" value="${ed ? ed.qty : ''}">
-  <div id="buyF"><label>Цена за единицу, ₽</label><input id="oPr" type="number" min="0" step="any" inputmode="decimal" value="${ed ? ed.price : ''}">
-  <label>Поставщик</label><select id="oSup"><option value="">Не указан</option>${S.suppliers.map(x => `<option value="${x.id}" ${ed && ed.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Новый поставщик…</option></select><input id="oSupN" placeholder="Название нового поставщика" style="display:none;margin-top:6px">${ed && ed.supplier && !ed.supplier_id ? `<div class="tag">Ранее указано: ${esc(ed.supplier)}</div>` : ''}</div>
+  <label id="lQ">Количество</label><div class="qrow"><input id="oQ" type="number" min="0" step="any" inputmode="decimal"><select id="oQU" aria-label="Единица количества"></select></div>
+  <div id="buyF"><label id="lPr">Цена, ₽</label><input id="oPr" type="number" min="0" step="any" inputmode="decimal">
+  <label>Способ оплаты</label><select id="oPay"><option value="">Не указан</option>${Object.entries(PAY).map(([k, t]) => `<option value="${k}" ${ed && ed.payment === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+  <label>Поставщик</label><select id="oSup"><option value="">Не указан</option>${S.suppliers.map(x => `<option value="${x.id}" ${ed && ed.supplier_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">+ Новый поставщик…</option></select>
+  <input id="oSupN" placeholder="Название нового поставщика" style="display:none;margin-top:6px">${ed && ed.supplier && !ed.supplier_id ? `<div class="tag">Ранее указано: ${esc(ed.supplier)}</div>` : ''}</div>
+  <p class="tag" id="oSum" style="min-height:20px;margin:10px 0 0"></p>
   <label>Дата</label><input id="oD" type="date" value="${ed ? ed.date : today()}">
   <label>Заметка</label><input id="oN" value="${esc(ed ? ed.note : '')}"><p class="err" id="oErr"></p>
   <div class="foot"><button id="oC">Отмена</button><button class="p" id="oOk">Сохранить</button></div>`;
+
+  const itemOf = () => S.items.find(x => x.id === $('#oI').value) || S.items[0];
+  const packed = () => { const it = itemOf(); return +it.pack_size > 0 && it.pack_name ? it : null; };
+  const factor = () => (packed() && $('#oQU').value === 'pack') ? +itemOf().pack_size : 1;
+  const sum = () => {
+    const it = itemOf(), k = factor(), q = +$('#oQ').value, pr = +$('#oPr').value;
+    $('#oSum').textContent = q > 0 ? 'Итого: ' + fmt(q * k) + ' ' + it.unit + (k > 1 ? ' (' + fmt(q) + ' ' + it.pack_name + ')' : '') +
+      (kind === 'buy' && $('#oPr').value !== '' ? ', на сумму ' + money(q * pr) : '') : '';
+  };
+  const labels = () => { const it = itemOf(), u = factor() > 1 ? it.pack_name : it.unit;
+    $('#lPr').textContent = 'Цена за 1 ' + u + ', ₽'; $('#lQ').textContent = 'Количество, ' + u; sum(); };
+  const refresh = mode => {
+    const it = itemOf(), pk = packed(), sel = $('#oQU');
+    sel.innerHTML = pk ? `<option value="pack">${esc(it.pack_name)}</option><option value="unit">${esc(it.unit)}</option>` : `<option value="unit">${esc(it.unit)}</option>`;
+    sel.style.display = pk ? '' : 'none';
+    sel.value = pk ? (mode || (kind === 'buy' ? 'pack' : 'unit')) : 'unit';
+    labels();
+  };
   const sync = () => { $('#buyF').style.display = kind === 'buy' ? '' : 'none'; $('#mvF').style.display = kind === 'move' ? '' : 'none'; $('#lP').textContent = kind === 'move' ? 'Из проекта' : 'Проект'; };
-  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); sync(); });
+
+  d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); sync(); refresh(); });
   sync();
+  if (ed) {
+    const it = itemOf(), pk = packed(), r = pk ? ed.qty / it.pack_size : 0;
+    refresh(pk && Math.abs(r - Math.round(r)) < 1e-9 ? 'pack' : 'unit');
+    const k = factor(); $('#oQ').value = r4(ed.qty / k); if (ed.kind === 'buy') $('#oPr').value = r4(ed.price * k); sum();
+  } else refresh();
+  $('#oI').onchange = () => refresh();
+  $('#oQU').onchange = labels; $('#oQ').oninput = sum; $('#oPr').oninput = sum;
   $('#oSup').onchange = () => { const nw = $('#oSup').value === '__new'; $('#oSupN').style.display = nw ? '' : 'none'; if (nw) $('#oSupN').focus(); };
   $('#oC').onclick = () => d.close();
   $('#oOk').onclick = async () => {
     const qty = +$('#oQ').value, price = +$('#oPr').value, err = m => $('#oErr').textContent = m;
     if (!(qty > 0)) return err('Укажите количество больше нуля.');
-    if (kind === 'buy' && $('#oPr').value === '') return err('Укажите цену за единицу.');
+    if (kind === 'buy' && $('#oPr').value === '') return err('Укажите цену.');
     const from = $('#oP').value, to = $('#oT').value, item_id = $('#oI').value;
     if (kind === 'move' && (from === to || !to)) return err('Выберите два разных проекта.');
-    const base = {item_id, qty, date:$('#oD').value || today(), note:$('#oN').value.trim()};
+    const k = factor(), qtyU = r4(qty * k), priceU = kind === 'buy' ? Math.round(price / k * 1e8) / 1e8 : 0;
+    const base = {item_id, qty:qtyU, date:$('#oD').value || today(), note:$('#oN').value.trim()};
     $('#oOk').disabled = true;
     let supplier_id = null;
     if (kind === 'buy') { const sv = $('#oSup').value;
       if (sv === '__new') { const nm = $('#oSupN').value.trim(); if (nm) { supplier_id = await ensureSupplier(nm); if (!supplier_id) return $('#oOk').disabled = false; } }
       else supplier_id = sv || null; }
+    const payment = kind === 'buy' ? $('#oPay').value : '';
     let ok;
-    if (ed) ok = await write(db.from('entries').update({...base, project_id:from, price:kind === 'buy' ? price : 0, supplier_id, supplier:(!supplier_id && kind === 'buy') ? ed.supplier : ''}).eq('id', ed.id));
+    if (ed) ok = await write(db.from('entries').update({...base, project_id:from, price:priceU, payment, supplier_id, supplier:(!supplier_id && kind === 'buy') ? ed.supplier : ''}).eq('id', ed.id));
     else if (kind === 'move') { const link_id = crypto.randomUUID();
       ok = await write(db.from('entries').insert([{...base, kind:'tout', project_id:from, link_id}, {...base, kind:'tin', project_id:to, link_id}])); }
-    else ok = await write(db.from('entries').insert({...base, kind, project_id:from, price:kind === 'buy' ? price : 0, supplier_id, supplier:''}));
+    else ok = await write(db.from('entries').insert({...base, kind, project_id:from, price:priceU, payment, supplier_id, supplier:''}));
     if (!ok) return $('#oOk').disabled = false;
-    if (!ed && (kind === 'use' || kind === 'move')) db.functions.invoke('low-stock-notify', {body:{item_id, project_id:from, qty}}).catch(() => {});
+    if (!ed && (kind === 'use' || kind === 'move')) db.functions.invoke('low-stock-notify', {body:{item_id, project_id:from, qty:qtyU}}).catch(() => {});
     d.close(); tab = 'stock'; render();
   };
   d.showModal();
@@ -517,13 +560,13 @@ function exportXlsx() {
   if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
   const list = ops(), P = S.projects.filter(p => cur === 'all' || p.id === cur);
   const log = list.map(e => { const i = item(e.item_id); return {'Дата':e.date, 'Операция':KIND[e.kind], 'Проект':pname(e.project_id), 'Позиция':i.name, 'Категория':i.category || '',
-    'Количество':+e.qty, 'Ед.':i.unit, 'Цена':+e.price || 0, 'Сумма':cost(e), 'Поставщик':supName(e), 'Заметка':e.note || ''}; });
+    'Количество':+e.qty, 'Ед.':i.unit, 'Цена':+e.price || 0, 'Сумма':cost(e), 'Оплата':e.kind === 'buy' ? (PAY[e.payment] || 'Не указано') : '', 'Поставщик':supName(e), 'Заметка':e.note || ''}; });
   const stockRows = [];
   P.forEach(p => S.items.forEach(i => { let b = 0, u = 0;
     S.entries.forEach(e => { if (e.project_id === p.id && e.item_id === i.id) { if (isIn(e.kind)) b += +e.qty; else u += +e.qty; } });
     if (b || u) stockRows.push({'Проект':p.name, 'Позиция':i.name, 'Категория':i.category || '', 'Приход':b, 'Расход':u, 'Остаток':b - u, 'Ед.':i.unit, 'Минимум':effMin(i)}); }));
-  const projRows = P.map(p => { const sp = list.filter(e => e.project_id === p.id).reduce((s, e) => s + cost(e), 0), b = +p.budget || 0;
-    return {'Проект':p.name, 'Бюджет':b, 'Потрачено за период':sp, 'Остаток бюджета':b ? b - sp : ''}; });
+  const projRows = P.map(p => { const l = list.filter(e => e.project_id === p.id), sp = l.reduce((s, e) => s + cost(e), 0), b = +p.budget || 0, pay = k => l.filter(e => e.kind === 'buy' && e.payment === k).reduce((s, e) => s + cost(e), 0);
+    return {'Проект':p.name, 'Бюджет':b, 'Потрачено за период':sp, 'Наличными':pay('cash'), 'Банковский перевод':pay('transfer'), 'Расчётный счёт организации':pay('account'), 'Способ не указан':pay(''), 'Остаток бюджета':b ? b - sp : ''}; });
   const wb = XLSX.utils.book_new();
   [['Журнал', log], ['Остатки', stockRows], ['Проекты', projRows]].forEach(([n, r]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r.length ? r : [{'Нет данных':''}]), n));
   XLSX.writeFile(wb, 'stroyuchet_' + (F.from || 'all') + '_' + (F.to || 'all') + '.xlsx');
