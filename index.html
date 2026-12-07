@@ -169,6 +169,17 @@ svg .f{fill:currentColor}
 .ckd:hover{color:var(--acc);background:var(--accbg)}
 .caleg{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0 0;font-size:12.5px;color:var(--mute)}
 .caleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.calf{display:flex;gap:6px;margin:20px 0 12px;flex-wrap:wrap}
+.calf button{border-radius:999px;padding:6px 14px;font-size:13px;background:var(--surf);border:1px solid var(--line);color:var(--mute);gap:6px}
+.calf button b{font-weight:700;opacity:.75}
+.calf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.calf button.on b{opacity:.6}
+.calist li.dn{opacity:.66}
+.calist li.dn .ct{text-decoration:line-through}
+.ckd.undo{font-size:15px}
+.ckd.undo:hover{color:var(--acc);background:var(--accbg)}
+#toast{align-items:center;gap:14px}
+#toast .undo{background:none;border:1px solid currentColor;color:inherit;padding:4px 12px;font-size:13px;font-weight:700;border-radius:8px;flex:none}
 
 /* ===== ДОБАВЛЕНО: валюты ===== */
 .fxcard{padding:16px}
@@ -595,6 +606,7 @@ const MON = ['Январь','Февраль','Март','Апрель','Май',
 const WD  = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 let calC = new Date(); calC.setDate(1);
 let calKind = '';
+let calF = 'act';        // 'act' — в работе, 'done' — выполненные
 let remTimer = null;
 
 const hexA = (h, a) => `rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
@@ -643,16 +655,34 @@ function vCalendar() {
   }
   while (cells.length % 7) cells.push('<div class="cd mut"></div>');
 
-  // ближайшее: невыполненное, включая просроченное
-  const up = S.events.filter(e => !e.done && e.event_date).sort(sortEv).slice(0, 12);
-  const upHtml = up.length ? `<ul class="calist">` + up.map(e => {
-    const k = eKids(e.kind), od = e.event_date < tIso;
-    const left = od ? 'просрочено' : e.event_date === tIso ? 'сегодня' : '';
-    return `<li data-ev="${e.id}" class="${od ? 'od' : ''}" style="${eStyle(k)}">
+  // два списка: в работе и выполненные
+  const actList  = S.events.filter(e => !e.done && e.event_date).sort(sortEv);
+  const doneList = S.events.filter(e =>  e.done && e.event_date).sort((a, b) => -sortEv(a, b));
+  const shown    = calF === 'done' ? doneList : actList;
+  const limit    = calF === 'done' ? 20 : 12;
+
+  const calRow = (e, isDone) => {
+    const k = eKids(e.kind);
+    const od = !isDone && e.event_date < tIso;
+    const left = isDone ? 'выполнено' : od ? 'просрочено' : e.event_date === tIso ? 'сегодня' : '';
+    return `<li data-ev="${e.id}" class="${od ? 'od ' : ''}${isDone ? 'dn' : ''}" style="${eStyle(k)}">
       <div><b class="cd1">${esc(dfmt(e.event_date))}</b><div class="cn">${e.event_time ? esc(e.event_time.slice(0,5)) : ''}</div></div>
       <div class="ct">${esc(e.title)}<div class="cn">${esc(k[0])}${e.project_id ? ' · ' + esc(pname(e.project_id)) : ''}${e.note ? ' · ' + esc(e.note) : ''}${left ? ' · ' + left : ''}</div></div>
-      <button class="ckd" data-done="${e.id}" aria-label="Отметить выполненным">✓</button></li>`;
-  }).join('') + `</ul>` : `<div class="card empty" style="padding:20px">Напоминаний нет. Нажмите на день в календаре, чтобы добавить событие.</div>`;
+      <button class="ckd${isDone ? ' undo' : ''}" data-done="${e.id}" title="${isDone ? 'Вернуть в работу' : 'Отметить выполненным'}" aria-label="${isDone ? 'Вернуть в работу' : 'Отметить выполненным'}">${isDone ? '↺' : '✓'}</button></li>`;
+  };
+
+  const emptyMsg = calF === 'done'
+    ? 'Выполненных событий пока нет.'
+    : 'Напоминаний нет. Нажмите на день в календаре, чтобы добавить событие.';
+
+  const listBlock = `<div class="calf">
+      <button data-act="calF" data-f="act" class="${calF === 'act' ? 'on' : ''}">В работе <b>${actList.length}</b></button>
+      <button data-act="calF" data-f="done" class="${calF === 'done' ? 'on' : ''}">Выполненные <b>${doneList.length}</b></button>
+    </div>` +
+    (shown.length
+      ? `<ul class="calist">` + shown.slice(0, limit).map(e => calRow(e, !!e.done)).join('') + `</ul>` +
+        (shown.length > limit ? `<div class="tag">Показаны первые ${limit} из ${shown.length}.</div>` : '')
+      : `<div class="card empty" style="padding:20px">${emptyMsg}</div>`);
 
   let perm = 'granted';
   try { if ('Notification' in window) perm = Notification.permission; } catch (e) {}
@@ -671,7 +701,7 @@ function vCalendar() {
     </div>
     <div class="calw">${WD.map(d => `<div class="wd">${d}</div>`).join('')}${cells.join('')}</div>
     <div class="caleg">${Object.values(EVKIND).map(v => `<span><i style="background:${v[1]}"></i>${v[0]}</span>`).join('')}</div>
-    <div class="calsub">Ближайшее</div>${upHtml}`;
+    ${listBlock}`;
 }
 
 function eventDialog(ev, date) {
@@ -680,10 +710,11 @@ function eventDialog(ev, date) {
     ...ev,
     event_time: (ev.event_time || '').slice(0, 5),
     remind_time: (ev.remind_time || '09:00').slice(0, 5),
-    project_id: ev.project_id || ''
+    project_id: ev.project_id || '',
+    done: ev.done ? '1' : '0'
   } : {
     kind: 'plan', event_date: date || today(), remind_days_before: 0,
-    remind_time: '09:00', project_id: cur !== 'all' ? cur : ''
+    remind_time: '09:00', project_id: cur !== 'all' ? cur : '', done: '0'
   };
   formDialog(isNew ? 'Новое событие' : 'Изменить событие', [
     {k:'title', l:'Название'},
@@ -693,7 +724,8 @@ function eventDialog(ev, date) {
     {k:'event_time', l:'Время (необязательно)', t:'time'},
     {k:'remind_days_before', l:'Напомнить за, дней', t:'number', h:'0 — напомнить в день события. 7 — за неделю.'},
     {k:'remind_time', l:'Во сколько напомнить', t:'time'},
-    {k:'note', l:'Заметка'}
+    {k:'note', l:'Заметка'},
+    {k:'done', l:'Статус', o:[['0', 'В работе'], ['1', 'Выполнено']], h:'Можно вернуть в работу в любой момент — здесь или кнопкой ↺ в списке.'}
   ], v0, async v => {
     if (!v.title.trim()) return 'Укажите название.';
     if (!v.event_date) return 'Укажите дату.';
@@ -701,10 +733,36 @@ function eventDialog(ev, date) {
       title: v.title.trim(), kind: v.kind, project_id: v.project_id || null,
       event_date: v.event_date, event_time: v.event_time || null,
       remind_days_before: Math.max(0, Math.min(365, Math.round(+v.remind_days_before || 0))),
-      remind_time: v.remind_time || '09:00', note: v.note.trim()
+      remind_time: v.remind_time || '09:00', note: v.note.trim(),
+      done: v.done === '1'
     };
     await write(isNew ? db.from('events').insert(row) : db.from('events').update(row).eq('id', ev.id));
   }, isNew ? null : async () => { await write(db.from('events').delete().eq('id', ev.id)); });
+}
+
+// ===== возврат события в работу =====
+function toastUndo(msg, undo) {
+  const el = $('#toast');
+  el.innerHTML = `<span>${esc(msg)}</span><button class="undo">Вернуть</button>`;
+  el.style.display = 'flex';
+  const off = () => { el.style.display = 'none'; el.innerHTML = ''; };
+  const b = el.querySelector('.undo');
+  if (b) b.onclick = async () => { off(); await undo(); };
+  clearTimeout(toast.t);
+  toast.t = setTimeout(off, 8000);
+}
+
+async function toggleEvent(ev) {
+  const next = !ev.done;
+  if (!await write(db.from('events').update({done: next}).eq('id', ev.id))) return;
+  if (next) {
+    toastUndo('Выполнено: ' + ev.title, async () => {
+      await write(db.from('events').update({done: false}).eq('id', ev.id));
+      toast('Событие возвращено в работу.');
+    });
+  } else {
+    toast('Событие возвращено в работу: ' + ev.title);
+  }
 }
 
 function startReminders() {
@@ -1139,7 +1197,7 @@ async function viewClick(e) {
   if (dn) {
     e.stopPropagation();
     const ev = S.events.find(x => x.id === dn.dataset.done);
-    if (ev) await write(db.from('events').update({done: !ev.done}).eq('id', ev.id));
+    if (ev) await toggleEvent(ev);
     return;
   }
   const evn = e.target.closest('[data-ev]');
@@ -1180,6 +1238,7 @@ async function viewClick(e) {
   if (D.act === 'calNext') { calC.setMonth(calC.getMonth() + 1); return render(); }
   if (D.act === 'calToday') { calC = new Date(); calC.setDate(1); return render(); }
   if (D.act === 'calAdd') return eventDialog(null, today());
+  if (D.act === 'calF') { calF = D.f === 'done' ? 'done' : 'act'; return render(); }
   if (D.act === 'calIcs') return exportICS();
   if (D.act === 'calNotif') {
     try {
