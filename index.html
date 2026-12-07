@@ -1261,7 +1261,7 @@ function vPiece() {
   const scT = sc.length ? `<h3 class="sec">План объёмов</h3><div class="card"><table><thead><tr><th>Вид работ</th><th class="n">План</th><th class="n">Выполнено</th><th class="n">Осталось</th><th class="n">Расценка</th><th class="n">Сумма плана</th><th></th></tr></thead><tbody>` +
     sc.map(s => { const f = fact(s); return `<tr><td>${esc(s.work_type)}</td><td class="n">${fmt(s.plan_qty)} ${esc(s.unit)}</td><td class="n">${fmt(f)} ${esc(s.unit)}</td><td class="n">${fmt(Math.max(0, s.plan_qty - f))} ${esc(s.unit)}</td>
       <td class="n">${money(s.rate)}</td><td class="n">${money(s.plan_qty * s.rate)}</td><td style="white-space:nowrap">${editBtn('scope_items:' + s.id)}${delBtn('scope_items:' + s.id)}</td></tr>`; }).join('') + `</tbody></table></div>`
-    : '<div class="card empty">У объекта пока нет видов работ. Добавьте, например, «Камера» и «Телеком шкаф (ТЩ)» с плановым количеством и расценкой.</div>';
+    : '<div class="card empty">У объекта пока нет видов работ. Добавьте, например, «Камера» и «Телеком шкаф (ТШ)» с плановым количеством и расценкой.</div>';
   const emp = id => S.employees.find(e => e.id === id);
   const resT = C.rows.length ? `<h3 class="sec">Итоги по сотрудникам</h3><div class="card"><table><thead><tr><th>Сотрудник</th><th class="n">Выходов</th><th class="n">Ставки за выходы</th><th class="n">Сделка</th><th class="n">Премия</th><th class="n">Выплачено</th><th>Статус</th></tr></thead><tbody>` +
     C.rows.map(r => { const left = r2(r.bonus - r.paid);
@@ -1279,7 +1279,7 @@ function vPiece() {
 }
 
 function scopeDialog(ed) {
-  formDialog(ed ? 'Изменить вид работ' : 'Новый вид работ', [{k:'work_type', l:'Вид работ (например, Камера, Телеком шкаф (ТЩ))'}, {k:'unit', l:'Единица'},
+  formDialog(ed ? 'Изменить вид работ' : 'Новый вид работ', [{k:'work_type', l:'Вид работ (например, Камера, Телеком шкаф (ТШ))'}, {k:'unit', l:'Единица'},
     {k:'plan_qty', l:'Плановое количество', t:'number'}, {k:'rate', l:'Расценка за единицу, ₽', t:'number'}], ed || {unit:'шт'}, async v => {
     if (!v.work_type.trim()) return 'Укажите вид работ.';
     const row = {project_id:PCP, work_type:v.work_type.trim(), unit:v.unit.trim() || 'шт', plan_qty:+v.plan_qty || 0, rate:+v.rate || 0};
