@@ -181,20 +181,6 @@ svg .f{fill:currentColor}
 #toast{align-items:center;gap:14px}
 #toast .undo{background:none;border:1px solid currentColor;color:inherit;padding:4px 12px;font-size:13px;font-weight:700;border-radius:8px;flex:none}
 
-/* ===== ДОБАВЛЕНО: валюты ===== */
-.fxcard{padding:16px}
-.fxbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
-.fxbar select{width:auto;flex:0 1 220px}
-.fxbar .sp{flex:1}
-.conv{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px;background:var(--bg);border-radius:12px;margin-bottom:16px}
-.conv .qrow{flex:1 1 200px}
-.conv .arrow{color:var(--mute);font-size:18px}
-.fxout{font-size:20px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;flex:none;font-variant-numeric:tabular-nums}
-.fxtb{min-width:480px}
-.fxtb td:first-child{font-weight:700}
-.fxtb .sub{font-size:11.5px;color:var(--mute)}
-.fxnote{font-size:12px;color:var(--mute);margin-top:10px}
-
 /* ===== ДОБАВЛЕНО: мобильное меню (7 вкладок) ===== */
 @media (max-width:760px){
  .side nav{overflow-x:auto;scrollbar-width:none;justify-content:flex-start;gap:4px;-webkit-overflow-scrolling:touch}
@@ -209,15 +195,6 @@ svg .f{fill:currentColor}
  .ev{font-size:0;height:6px;padding:0;border-left:0;border-radius:3px;background:var(--c)}
  .calmo{min-width:0;flex:1;text-align:left;font-size:15px}
  .calbar select{flex:1 1 100px}
- .conv .qrow{flex:1 1 100%}
- .fxout{width:100%;text-align:right}
- /* таблица курсов на телефоне остаётся карточкой, а не разваливается на «карточки в карточке» */
- .card.fxcard{background:var(--surf);border:1px solid var(--line);overflow:visible}
- .fxtb{min-width:0}
- .fxtb tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 12px}
- .fxtb td{border:0;padding:0;text-align:right;display:block}
- .fxtb td::before{display:none}
- .fxtb td:first-child{text-align:left;font-size:14px}
 }
 /* диалог для событий: 8 полей не влезают в экран телефона */
 dialog{max-height:88dvh;overflow:auto}
@@ -253,6 +230,21 @@ button.ac.absent{background:rgba(210,60,50,.24);color:var(--bad)}button.ac.sick{
 .ptgrid{display:flex;flex-wrap:wrap;gap:6px}.ptgrid button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .chip.ok{background:rgba(46,160,90,.2);color:#2fa35f}
 label.inl{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--mute)}
+.wiki{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
+.wkside{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 24px);overflow:auto}
+.wkn{display:flex;flex-direction:column;gap:2px}
+.wkn button{justify-content:flex-start;text-align:left;border:0;border-left:3px solid transparent;background:none;padding:8px 10px;border-radius:4px 10px 10px 4px;color:var(--mute)}
+.wkn button[aria-current=true]{background:var(--surf);color:var(--ink);font-weight:700;border-left-color:var(--acc)}
+.wkc{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:22px 28px;line-height:1.6}
+.wkc h2{margin:0 0 12px;font-size:22px;letter-spacing:-.02em}.wkc h3{margin:20px 0 6px;font-size:16px}
+.wkc p,.wkc li{max-width:74ch}.wkc ul,.wkc ol{padding-left:22px;margin:6px 0}.wkc li{margin:4px 0}
+.wkc .wknote{background:var(--accbg);border-left:3px solid var(--acc);border-radius:8px;padding:10px 14px;margin:14px 0}
+.wkc .ex{background:var(--bg);border-radius:10px;padding:10px 14px;margin:10px 0;font-variant-numeric:tabular-nums}
+.wkc code{background:var(--bg);border-radius:5px;padding:1px 6px}
+.wkc .wkfoot{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
+.wkc .wkhits{list-style:none;padding:0}.wkc .wkhits li{margin:0 0 10px}
+@media (max-width:760px){.wiki{grid-template-columns:1fr}.wkside{position:static;max-height:none}.wkn{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
+ .wkn button{flex:0 0 auto;border-left:0;border-bottom:3px solid transparent;white-space:nowrap;border-radius:8px 8px 0 0}.wkn button[aria-current=true]{border-bottom-color:var(--acc)}.wkc{padding:16px}}
 </style>
 </head>
 <body>
@@ -274,22 +266,22 @@ const IC = {
   suppliers:'<path d="M1 6h13v10H1zM14 10h4l3 3v3h-7"/><circle cx="5" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
   att:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M9 15l2 2 4-4"/>',
   piece:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  wiki:'<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM4 17a3 3 0 0 1 3-3h12"/>',
   staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.6 3.2 2.3 3.5 5.2"/>',
   pay:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
-  fx:'<path d="M3 7h14l-3.5-3.5M21 17H7l3.5 3.5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   out:'<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
   theme:'<circle cx="12" cy="12" r="9"/><path class="f" d="M12 3a9 9 0 0 1 0 18z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
-const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики'],['staff','Сотрудники'],['att','Табель'],['pay','Выплаты'],['piece','Сделка'],['calendar','Календарь'],['fx','Валюты']];
+const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики'],['staff','Сотрудники'],['att','Табель'],['pay','Выплаты'],['piece','Сделка'],['calendar','Календарь'],['wiki','Справка']];
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = n => (+n || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2});
 const money = n => fmt(n) + ' ₽';
 
-let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
+let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
@@ -349,7 +341,7 @@ function renderAuthKeep(msg) {
 
 // ---------- Данные ----------
 async function load() {
-  const [p, i, e, sp, ev, emp, pay, att, scp, lgs] = await Promise.all([
+  const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('items').select('*').order('name'),
     db.from('entries').select('*').order('date', {ascending:false}).order('created_at', {ascending:false}),
@@ -359,7 +351,8 @@ async function load() {
     db.from('payouts').select('*').order('date_from', {ascending:false}).order('created_at', {ascending:false}),
     db.from('attendance').select('*').order('work_date'),
     db.from('scope_items').select('*').order('created_at'),
-    db.from('work_logs').select('*').order('work_date', {ascending:false})
+    db.from('work_logs').select('*').order('work_date', {ascending:false}),
+    db.from('houses').select('*').order('created_at')
   ]);
   const bad = p.error || i.error || e.error || sp.error;
   if (bad) return toast('Не удалось загрузить данные: ' + bad.message);
@@ -373,7 +366,9 @@ async function load() {
     attendance: att.error ? [] : (att.data || []),
     scope: scp.error ? [] : (scp.data || []),
     logs: lgs.error ? [] : (lgs.data || []),
-    pwErr: (att.error || scp.error || lgs.error) ? (att.error || scp.error || lgs.error).message : ''
+    pwErr: (att.error || scp.error || lgs.error) ? (att.error || scp.error || lgs.error).message : '',
+    houses: hsr.error ? [] : (hsr.data || []),
+    hsErr: hsr.error ? hsr.error.message : ''
   };
   if (cur !== 'all' && !S.projects.some(x => x.id === cur)) cur = 'all';
   if (F.sup && F.sup !== '__none' && !S.suppliers.some(x => x.id === F.sup)) F.sup = '';
@@ -389,7 +384,7 @@ function subscribe() {
 
 async function start() { renderShell(); await load(); subscribe(); startReminders(); }
 function stop() { if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
-  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:''}; live = false; }
+  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
 async function write(p) {
   const {error} = await p;
@@ -411,11 +406,11 @@ function renderShell() {
   if (MX) $('#out').style.display = 'none';
   $('#proj').onchange = e => { cur = e.target.value; render(); };
   $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; armed = ''; render(); } };
-  $('#view').onclick = viewClick; $('#view').onchange = filt; $('#view').oninput = e => { if (e.target.id === 'fq') filt(e); };
+  $('#view').onclick = viewClick; $('#view').onchange = filt; $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
   $('#orgBtn').onclick = orgDialog; paintOrg();
 }
 
-const VIEWS = {stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, fx:vFx};
+const VIEWS = {stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki};
 
 function render() {
   if (!$('#view')) return;
@@ -430,9 +425,10 @@ function render() {
   const ab = $('#addOp'); if (ab) ab.innerHTML = ic('plus') + ({pay:'Выплата', staff:'Сотрудник', piece:'Выработка', att:'По графику'}[tab] || 'Операция');
   $('#view').innerHTML = VIEWS[tab]();
   labelCells();
-  Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+  Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id);
+    if (!el || (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v))) return;    // устаревшее значение списка не возвращаем
+    el.value = v; });
   if (act) { const el = document.getElementById(act); if (el && el.closest('#view')) el.focus(); }
-  if (tab === 'fx') fxWire();
 }
 
 const delBtn = (k, label = 'Удалить') => `<button class="x" data-del="${k}">${armed === k ? 'Точно?' : label}</button>`;
@@ -533,9 +529,11 @@ function bar() {
 function filt(e) {
   const t = e.target;
   if (t.id === 'atp') { ATTP = t.value; return render(); }
-  if (t.id === 'pcp') { PCP = t.value; return render(); }
-  if (t.id === 'pcs') { write(db.from('projects').update({customer_status:t.value, customer_paid_at:t.value === 'paid' ? today() : null}).eq('id', PCP)); return; }
-  if (t.id === 'ppd') { write(db.from('projects').update({plan_days:+t.value || 0}).eq('id', PCP)); return; }
+  if (t.id === 'wks') { WKQ = t.value; return render(); }
+  if (t.id === 'pcp') { PCP = t.value; PCH = ''; return render(); }
+  if (t.id === 'pch') { PCH = t.value; return render(); }
+  if (t.id === 'pcs') { write(db.from('houses').update({customer_status:t.value, customer_paid_at:t.value === 'paid' ? today() : null}).eq('id', PCH)); return; }
+  if (t.id === 'ppd') { write(db.from('houses').update({plan_days:+t.value || 0}).eq('id', PCH)); return; }
   if (PFMAP[t.id]) { PF[PFMAP[t.id]] = t.value; if (t.id === 'pff' || t.id === 'pft') $('#pfm').value = ''; return render(); }
   if (t.id === 'pfm') { if (!t.value) return; const [y, m] = t.value.split('-').map(Number);
     PF.from = t.value + '-01'; PF.to = t.value + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0'); return render(); }
@@ -646,7 +644,7 @@ function vProjects() {
   <button class="p" data-act="addProj">Добавить</button></div>` +
   (S.projects.length ? `<div class="card"><table><thead><tr><th>Проект</th><th class="n">Бюджет</th><th>Расход бюджета</th><th class="n">Материалы</th><th class="n">Выплаты</th><th></th></tr></thead><tbody>` +
    S.projects.map(p => { const sp = S.entries.filter(e => e.project_id === p.id).reduce((s, e) => s + cost(e), 0), pr = payroll(p.id), b = +p.budget || 0, tot = sp + pr, pct = b ? tot / b * 100 : 0;
-     return `<tr><td>${esc(p.name)}</td><td class="n">${b ? money(b) : '—'}</td>
+     return `<tr><td>${esc(p.name)}<div class="tag">Домов: ${housesOf(p.id).length}</div></td><td class="n">${b ? money(b) : '—'}</td>
      <td>${b ? `<div class="bar ${pct > 100 ? 'low' : ''}"><i style="width:${Math.min(100, pct)}%"></i></div><div class="tag">${Math.round(pct)}%${pct > 100 ? ', перерасход ' + money(tot - b) : ''}</div>` : '<span class="tag">без бюджета</span>'}</td>
      <td class="n">${money(sp)}</td><td class="n">${money(pr)}</td><td style="white-space:nowrap">${editBtn('projects:' + p.id)}${delBtn('projects:' + p.id)}</td></tr>`; }).join('') + `</tbody></table></div>
      <p class="tag">Расход бюджета = материалы + выплаты сотрудникам по проекту.</p>` : '<div class="card empty">Создайте первый проект.</div>');
@@ -895,132 +893,237 @@ function exportICS() {
 }
 
 // =====================================================================
-//  ДОБАВЛЕНО: КОТИРОВКИ ВАЛЮТ И КОНВЕРТЕР
+//  ДОБАВЛЕНО: СПРАВКА (WIKI)
 // =====================================================================
-const FXCODES = [
-  ['USD','Доллар США'], ['EUR','Евро'], ['CNY','Китайский юань'], ['RUB','Российский рубль'],
-  ['BYN','Белорусский рубль'], ['KZT','Казахстанский тенге'], ['UZS','Узбекский сум'],
-  ['KGS','Киргизский сом'], ['TJS','Таджикский сомони'], ['AMD','Армянский драм'],
-  ['AZN','Азербайджанский манат'], ['GEL','Грузинский лари'], ['MDL','Молдавский лей'],
-  ['TRY','Турецкая лира'], ['AED','Дирхам ОАЭ'], ['GBP','Фунт стерлингов'],
-  ['CHF','Швейцарский франк'], ['JPY','Японская иена'], ['KRW','Южнокорейский вон'],
-  ['INR','Индийская рупия'], ['PLN','Польский злотый'], ['CZK','Чешская крона'],
-  ['RSD','Сербский динар'], ['THB','Тайский бат']
+let WK = 'start', WKQ = '';
+const go = (tabKey, label) => `<button class="g" data-go="${tabKey}">Открыть «${label}» →</button>`;
+const WIKI = [
+ {id:'start', t:'Быстрый старт', h:`
+  <p>Стройучёт помогает вести закупки и остатки материалов, инструментов и оборудования по проектам, а также людей: сотрудников, табель, выплаты, сделку и календарь планов.</p>
+  <h3>С чего начать (рекомендуемый порядок)</h3>
+  <ol>
+   <li><b>Регистрация.</b> Укажите почту, пароль и название организации: оно будет показано в боковой панели под логотипом.</li>
+   <li><b>Проекты.</b> Создайте проект (стройка или заказчик), по желанию задайте бюджет. ${go('projects', 'Проекты')}</li>
+   <li><b>Позиции.</b> Заведите материалы, инструменты и оборудование, которые покупаете: единица измерения, категория, минимальный остаток, упаковка. ${go('items', 'Позиции')}</li>
+   <li><b>Поставщики</b> (необязательно): их можно создать и прямо при закупке. ${go('suppliers', 'Поставщики')}</li>
+   <li><b>Первая закупка.</b> Кнопка «Операция» → «Закупка»: проект, позиция, количество, цена, способ оплаты.</li>
+   <li><b>Остатки.</b> Проверьте, что остатки и суммы посчитались. ${go('stock', 'Остатки')}</li>
+   <li><b>Люди.</b> «Сотрудники» → «Табель» → «Сделка» → «Выплаты».</li>
+   <li><b>Календарь.</b> Планы работ, поставки, оплаты и напоминания. ${go('calendar', 'Календарь')}</li>
+  </ol>
+  <div class="wknote">Данные хранятся в вашем аккаунте и обновляются на всех устройствах сразу. Другие пользователи видят только свои данные.</div>`},
+ {id:'ui', t:'Интерфейс', h:`
+  <ul>
+   <li><b>Меню.</b> Слева на компьютере и планшете, внизу на телефоне (меню прокручивается вбок). Названия разделов повторяют эту справку.</li>
+   <li><b>Выбор проекта</b> вверху: «Все проекты» или один проект. Он ограничивает данные в большинстве разделов: остатки, журнал, выплаты, календарь.</li>
+   <li><b>Кнопка справа вверху</b> меняется по разделу: «Операция» (закупка, списание, перенос), «Выплата», «Сотрудник», «Выработка», «По графику».</li>
+   <li><b>Кружок</b> переключает тему: как в системе, светлая, тёмная. Рядом кнопка «Выйти».</li>
+   <li><b>Название организации</b> под логотипом: нажмите на него, чтобы изменить.</li>
+   <li><b>Зелёная точка</b> у почты означает живое соединение: если вы или коллега изменили данные на другом устройстве, они появятся сами.</li>
+   <li><b>Удаление</b> двухшаговое: первое нажатие меняет «Удалить» на «Точно?», второе удаляет. Это защита от случайных нажатий.</li>
+  </ul>
+  <p>Экран подстраивается: на широком мониторе в «Остатках» справа появляются последние операции, на телефоне таблицы превращаются в карточки.</p>`},
+ {id:'account', t:'Аккаунт и вход', h:`
+  <ul>
+   <li><b>Вход по почте и паролю</b> в обычном браузере. При регистрации обязательно указывается название организации.</li>
+   <li><b>Вход через MAX.</b> Если приложение открыто как мини-приложение в MAX, вход выполняется автоматически, без пароля. Для таких аккаунтов название организации можно указать позже, нажав на плашку под логотипом.</li>
+   <li>Данные каждого аккаунта отдельные. Аккаунт, созданный через MAX, и аккаунт по почте это разные аккаунты, они не объединяются.</li>
+   <li><b>Выйти</b> можно кнопкой справа вверху (в MAX она скрыта).</li>
+  </ul>`},
+ {id:'projects', t:'Проекты и дома', h:`
+  <p><b>Проект</b> это стройка или заказчик. К проекту относятся закупки, списания, выплаты сотрудникам и дома.</p>
+  <ul>
+   <li>При создании можно задать <b>бюджет</b>. В таблице видно: бюджет, расход бюджета (полоса и проценты), материалы, выплаты и число домов.</li>
+   <li><b>Расход бюджета = материалы + выплаты сотрудникам</b> по проекту. При превышении показывается перерасход.</li>
+   <li><b>Дом</b> это подпроект: конкретный адрес внутри проекта. Дома создаются в разделе «Сделка». К дому привязываются план объёмов, выработка, выходы сотрудников и премии.</li>
+  </ul>
+  <div class="wknote">Удаление проекта удаляет его операции (закупки, списания, переносы), дома, план объёмов и выработку. Выплаты сотрудникам остаются, но без проекта.</div>
+  ${go('projects', 'Проекты')}`},
+ {id:'items', t:'Позиции', h:`
+  <p>Позиция это то, что вы покупаете и списываете.</p>
+  <ul>
+   <li><b>Тип:</b> материал, инструмент или оборудование.</li>
+   <li><b>Единица измерения</b> (шт, м, кг, мешок…) и <b>категория</b> (для фильтров).</li>
+   <li><b>Минимальный остаток</b> в единицах измерения.</li>
+   <li><b>Упаковка</b> (необязательно): название (бухта, катушка, коробка), сколько единиц в одной упаковке и минимальный остаток в упаковках.</li>
+  </ul>
+  <h3>Как считается «низкий остаток»</h3>
+  <p>Берётся большее из двух минимумов: в единицах и в упаковках (упаковки × размер упаковки). Остаток <b>не больше</b> минимума считается низким: «на минимуме» при равенстве и «ниже минимума», если меньше. Поэтому последняя катушка тоже отмечается.</p>
+  <div class="ex"><b>Пример: UTP кабель.</b> Единица: м. Минимум 100 м. Упаковка: бухта по 305 м, минимум 0,5 бухты (152,5 м). Берётся 152,5 м: при остатке 152,5 м и меньше позиция будет отмечена.</div>
+  <p>Название упаковки склоняется само: 1 бухта, 2 бухты, 5 бухт, 0,5 бухты. Пишите слово в единственном числе. Для необычных слов укажите три формы через «/»: <code>ведро/ведра/вёдер</code>.</p>
+  ${go('items', 'Позиции')}`},
+ {id:'ops', t:'Закупки, списания, переносы', h:`
+  <p>Кнопка «Операция» открывает окно с тремя видами.</p>
+  <h3>Закупка</h3>
+  <ul>
+   <li>Выберите проект и позицию. Если у позиции есть упаковка, рядом с количеством выбирается единица: упаковки или штуки/метры. По умолчанию для закупки стоит упаковка.</li>
+   <li><b>Цена вводится за ту единицу, которую выбрали</b>: за бухту или за метр. Внизу виден итог: «610 м (2 бухты), на сумму 9 150 ₽». В базе хранится цена за единицу измерения.</li>
+   <li><b>Способ оплаты:</b> наличными, банковский перевод, расчётный счёт организации или не указан.</li>
+   <li><b>Поставщик:</b> из списка или «+ Новый поставщик», он сразу сохранится в вашем аккаунте.</li>
+   <li>Дата и заметка.</li>
+  </ul>
+  <h3>Списание</h3>
+  <p>Расход материала на проект: проект, позиция, количество, дата, заметка. Остаток уменьшается.</p>
+  <h3>Перенос</h3>
+  <p>Перемещение остатка из одного проекта в другой. Создаются две связанные записи (расход и приход), на сумму закупок перенос не влияет. Перенос нельзя изменить, его можно удалить (удалятся обе записи) и создать заново.</p>
+  <h3>Исправление ошибок</h3>
+  <p>В «Журнале» у каждой записи есть «Изменить» и «Удалить». Закупки и списания можно править, количество показывается в удобных единицах.</p>
+  <div class="wknote">Если вы вошли через MAX и у позиции задан минимум, после списания, которое опустило остаток до минимума или ниже, бот пришлёт сообщение. Напишите боту «Начать», иначе он не сможет вам писать.</div>`},
+ {id:'stock', t:'Остатки', h:`
+  <p>Главный экран учёта: сколько чего осталось и сколько потрачено.</p>
+  <ul>
+   <li><b>Показатели:</b> потрачено, число закупок, позиций в учёте, позиций с низким остатком. Под ними разбивка потраченного по способам оплаты. Если выбран проект с бюджетом, виден процент бюджета.</li>
+   <li><b>Таблица:</b> приход, расход, остаток (с упаковками: «2 бухты + 90 м»), сумма, полоска остатка от прихода. Позиции с низким остатком подсвечены.</li>
+   <li>На широком мониторе справа показываются последние операции.</li>
+  </ul>
+  <h3>Фильтры</h3>
+  <ul>
+   <li><b>Поиск</b> по позиции, поставщику, заметке.</li>
+   <li><b>Категория</b> и <b>способ оплаты</b>.</li>
+   <li><b>Поставщик</b> с тремя режимами: позиции этого поставщика; остаток от него (по принципу «первым пришёл, первым ушёл»); последняя закупка у него.</li>
+   <li><b>Период:</b> даты «с» и «по» или выбор месяца. Сумма расходов считается за период, а остаток показывает состояние на сегодня.</li>
+   <li>«Сбросить» очищает все фильтры.</li>
+  </ul>
+  ${go('stock', 'Остатки')}`},
+ {id:'log', t:'Журнал', h:`
+  <p>Все операции списком: дата, позиция, тип (закупка, списание, перенос), проект, количество с упаковками, сумма, способ оплаты и поставщик. Фильтры те же, что в «Остатках». Здесь операции исправляются и удаляются. Показываются первые 300 записей, остальное ищите фильтрами.</p>
+  ${go('log', 'Журнал')}`},
+ {id:'suppliers', t:'Поставщики', h:`
+  <p>Список поставщиков вашего аккаунта: название, контакты, заметка, число закупок и общая сумма. Добавить можно здесь или прямо в окне закупки. Названия не дублируются. Поставщика можно выбрать как фильтр в «Остатках» и «Журнале». Старые закупки, где поставщик был записан текстом, продолжают отображаться.</p>
+  ${go('suppliers', 'Поставщики')}`},
+ {id:'staff', t:'Сотрудники', h:`
+  <p>У каждого сотрудника есть:</p>
+  <ul>
+   <li><b>Оклад в месяц</b>: фиксированная часть, уменьшается за пропущенные рабочие дни.</li>
+   <li><b>Ставка за выход</b>: платится за каждый день, когда сотрудник вышел на объект.</li>
+   <li><b>График работы</b>: дни недели и время смены. Нужен для нормы рабочих дней и для заполнения табеля.</li>
+   <li><b>Основной проект</b>, телефон, должность.</li>
+   <li><b>Роль:</b> сотрудник или бригадир (бригадир распределяет объёмы выработки).</li>
+   <li><b>Статус:</b> «Работает» или «В архиве».</li>
+  </ul>
+  <div class="wknote">Вместо удаления переводите сотрудника в архив: его выплаты и история сохранятся. При удалении сотрудника удаляются и все его выплаты и отметки табеля.</div>
+  ${go('staff', 'Сотрудники')}`},
+ {id:'att', t:'Табель', h:`
+  <p>Сетка по месяцу: строки это сотрудники, столбцы дни. Нажимайте на клетку, статус меняется по кругу:</p>
+  <ul>
+   <li><b>✓ Вышел</b>: ставка за выход платится и идёт в зачёт сделки.</li>
+   <li><b>П Простой</b>: вышел, ставка платится, но день не идёт в зачёт сделки (поездка за материалом, ожидание заказчика).</li>
+   <li><b>✗ Не вышел</b>, <b>Б Больничный</b>, <b>О Отпуск</b>: ставка не платится, оклад за такой день уменьшается.</li>
+   <li>Пусто: нет отметки.</li>
+  </ul>
+  <h3>Объект для отметок</h3>
+  <p>В списке над сеткой выберите <b>дом (адрес)</b>, на который выходят сотрудники. Выход записывается на этот дом и учитывается в расчёте его премии. Если дом не выбран, выход относится к основному проекту сотрудника и в премии дома не участвует.</p>
+  <ul>
+   <li>Кнопка «Отметить по графику до сегодня» ставит ✓ в рабочие дни по графику, где ещё нет отметок.</li>
+   <li>Ставка фиксируется в отметке: если потом изменить ставку у сотрудника, прошлые дни не пересчитаются.</li>
+   <li>Серым выделены выходные по графику. В конце строки: число выходов и пропусков.</li>
+  </ul>
+  ${go('att', 'Табель')}`},
+ {id:'pay', t:'Выплаты', h:`
+  <p>Журнал выплат сотрудникам. Кнопка «Выплата» открывает окно; у любого вида выплаты есть <b>период «с / по»</b>, проект и способ оплаты (наличными, перевод, расчётный счёт).</p>
+  <h3>Виды выплат</h3>
+  <ul>
+   <li><b>Оплата по дням (за выходы).</b> Если за период есть выходы в табеле, берутся они вместе со ставками из табеля. Если выходов нет, считается по дням недели и ставке из окна.</li>
+   <li><b>Оклад.</b> Стоимость дня = оклад ÷ норма рабочих дней в месяце. К оплате = стоимость дня × (рабочие дни − пропуски). Норма считается по графику сотрудника, её можно исправить вручную (например, из-за праздников). Пропуски подставляются из табеля, а ниже есть сетка дат: нажмите на дату, чтобы отметить или снять пропуск.
+    <div class="ex">Оклад 50 000 ₽, норма 22 дня, 2 пропуска: 50 000 ÷ 22 = 2 272,73 ₽ в день; к оплате 20 дней = 45 454,55 ₽.</div></li>
+   <li><b>Сдельная</b> (вручную): что сделано, объём, расценка. Для сделки по домам используйте раздел «Сделка».</li>
+   <li><b>Бензин, жильё, прочие расходы</b> сотрудников: описание и сумма.</li>
+   <li><b>Премия по сделке.</b> Создаётся из раздела «Сделка» кнопкой «Выплатить».</li>
+  </ul>
+  <p>Сумма считается автоматически, но её можно исправить вручную. Выплату можно изменить и удалить.</p>
+  <h3>Что видно на экране</h3>
+  <p>Итоги за период, разбивка по видам и способам оплаты, сводка по сотрудникам, журнал. Фильтры: сотрудник, вид, период, месяц.</p>
+  <div class="wknote">Расчёты в приложении учётные. Они не заменяют бухгалтерию: сроки выплат, налоги и условия премий согласуйте с бухгалтером или юристом.</div>
+  ${go('pay', 'Выплаты')}`},
+ {id:'piece', t:'Сделка и премии', h:`
+  <p>Система оплаты: <b>оклад + ставка за каждый выход + сделка сверх ставок как премия</b>. Сделка считается по <b>домам (адресам)</b>.</p>
+  <h3>Как устроено</h3>
+  <ol>
+   <li>Выберите проект и нажмите «Добавить дом»: укажите адрес.</li>
+   <li><b>План объёмов дома</b> («Добавить вид работ»): например, «Камера» (шт) и «Телеком шкаф (ТШ)» (шт) с плановым количеством и расценкой. Это известно заранее.</li>
+   <li>В «Табеле» отмечайте выходы сотрудников на этот дом.</li>
+   <li>«Внести выработку»: вид работ, дата, количество и участники. <b>Объём делится между участниками поровну.</b> Можно указать бригадира, который распределил.</li>
+   <li>Когда дом сдан и оплачен заказчиком, смените статус на «Оплачен заказчиком».</li>
+  </ol>
+  <h3>Расчёт премии</h3>
+  <p><b>Премия = выработка по сделке − ставки за выходы в этом доме</b> (если больше нуля). Считается для каждого сотрудника отдельно. День с отметкой «П» (простой) в зачёт не идёт.</p>
+  <div class="ex"><b>Пример: Илья, 7–11 декабря.</b> 5 выходов × 4 000 ₽ = 20 000 ₽. Установил 4 камеры × 5 500 ₽ = 22 000 ₽. Премия 22 000 − 20 000 = 2 000 ₽.</div>
+  <ul>
+   <li><b>Недобор.</b> Если сделка меньше ставок (например, 3 камеры = 16 500 ₽), премии нет, ставки за выходы выплачиваются полностью. Недобор показывается, но не переносится на другие дома и не удерживается.</li>
+   <li><b>Статусы дома:</b> в работе → сдан заказчику → принят → оплачен. Кнопка «Выплатить» появляется только после «Оплачен заказчиком». До этого премия «ждёт оплаты заказчиком».</li>
+   <li><b>План, человеко-дней.</b> Укажите, сколько человеко-дней планируете потратить: приложение покажет прогноз премии. Без плана оно покажет, за сколько человеко-дней нужно выполнить дом, чтобы премия вообще появилась.</li>
+   <li>«Выплатить» создаёт выплату «Премия по сделке» с привязкой к дому. Остаток премии считается автоматически.</li>
+  </ul>
+  ${go('piece', 'Сделка')}`},
+ {id:'calendar', t:'Календарь и напоминания', h:`
+  <p>Календарь планов и важных событий. Под календарём список событий с переключателем «В работе» и «Выполненные».</p>
+  <ul>
+   <li><b>Событие:</b> название, тип (план работ, поставка, оплата, встреча, срок, другое), проект, дата и время, заметка.</li>
+   <li><b>Напоминание:</b> за сколько дней до события и во сколько. 0 дней значит «в день события».</li>
+   <li>Нажмите на день в календаре, чтобы создать событие на эту дату. Нажмите на событие, чтобы изменить или удалить его.</li>
+   <li><b>Выполнено / вернуть в работу:</b> событие можно отметить выполненным; сразу появляется кнопка «Вернуть», чтобы отменить.</li>
+   <li>Фильтр по типу события. Кнопка «Включить уведомления» (если браузер ещё не спрашивал разрешение) включает системные уведомления; без них напоминания показываются внутри приложения. На вкладке «Календарь» есть значок с числом событий, которые пора выполнить.</li>
+   <li>Кнопка «.ics» выгружает события для Google или Яндекс.Календаря.</li>
+  </ul>
+  ${go('calendar', 'Календарь')}`},
+ {id:'reports', t:'Отчёты, Excel и «Поделиться»', h:`
+  <h3>Excel</h3>
+  <ul>
+   <li><b>Закупки и остатки</b> («Остатки» / «Журнал», кнопка «Выгрузить в Excel»): листы журнала, остатков по проектам (с упаковками) и сводки по проектам. Учитываются выбранные проект, фильтры и период.</li>
+   <li><b>Выплаты</b> (раздел «Выплаты»): выплаты, сводка по сотрудникам, табель, сделка по домам, список сотрудников.</li>
+  </ul>
+  <h3>Поделиться</h3>
+  <p>Кнопка «Поделиться» рядом с «Выгрузить в Excel». На телефоне сначала предлагается отправить сам файл через системное меню. Если это невозможно, открывается окно «Отчёт готов» с кнопками: скачать файл, отправить в MAX, в Telegram, по электронной почте, другие приложения, скопировать ссылку.</p>
+  <p>Почта и Telegram получают <b>ссылку</b> на файл (из браузера прикрепить файл к письму нельзя). <b>Ссылка действует 24 часа</b>, файлы удаляются автоматически.</p>
+  <h3>Работа в MAX</h3>
+  <p>В мини-приложении MAX обычное скачивание не поддерживается, поэтому и «Выгрузить в Excel», и выгрузка календаря открывают то же окно «Отчёт готов»: нажмите «Скачать файл».</p>`},
+ {id:'faq', t:'Вопросы и ответы', h:`
+  <h3>Почему не видна кнопка «Выплатить» у премии?</h3>
+  <p>Статус дома не «Оплачен заказчиком», либо премия уже выплачена полностью, либо по этому дому недобор.</p>
+  <h3>Премии нет, хотя сотрудник работал на доме</h3>
+  <p>Проверьте в «Табеле», что выходы отмечены на этот дом (список над сеткой), а в «Сделке» внесена выработка с этим сотрудником в участниках.</p>
+  <h3>Оклад получился меньше, чем ожидалось</h3>
+  <p>Скорее всего, в табеле есть дни ✗, Б или О. Откройте выплату по окладу: пропуски отмечены в сетке дат, их можно снять. Также проверьте норму рабочих дней.</p>
+  <h3>Остаток получился отрицательным</h3>
+  <p>Списано больше, чем закуплено (или закупка не внесена). Добавьте закупку или исправьте списание в «Журнале».</p>
+  <h3>Как исправить закупку, где цена введена за бухту, а количество в метрах?</h3>
+  <p>«Журнал» → «Изменить» у записи: выберите единицу «бухта» и введите цену за бухту, итог проверьте в строке «Итого».</p>
+  <h3>Excel не скачивается в MAX</h3>
+  <p>В MAX файл открывается через окно «Отчёт готов»: нажмите «Скачать файл». Если не сработало, нажмите «Скопировать ссылку» и откройте её в браузере.</p>
+  <h3>Где хранятся данные? Увидит ли их кто-то ещё?</h3>
+  <p>В защищённой базе вашего аккаунта. Другие пользователи видят только свои данные.</p>
+  <h3>Как поменять название организации?</h3>
+  <p>Нажмите на название под логотипом (в боковой панели). На телефоне оно видно под заголовком раздела; меняется на компьютере или планшете.</p>`},
+ {id:'terms', t:'Термины', h:`
+  <ul>
+   <li><b>Проект</b>: стройка или заказчик.</li>
+   <li><b>Дом</b>: подпроект, конкретный адрес внутри проекта.</li>
+   <li><b>Позиция</b>: материал, инструмент или оборудование.</li>
+   <li><b>Упаковка</b>: бухта, катушка, коробка и т. п. с известным количеством единиц.</li>
+   <li><b>Выход</b>: день, когда сотрудник вышел на работу (отметка ✓).</li>
+   <li><b>Ставка за выход</b>: фиксированная плата за день на объекте.</li>
+   <li><b>Оклад</b>: месячная фиксированная часть оплаты, уменьшается за пропуски.</li>
+   <li><b>Сделка</b>: оплата за выполненный объём работ по расценке.</li>
+   <li><b>Премия</b>: часть сделки сверх ставок за выходы.</li>
+   <li><b>Недобор</b>: ставки за выходы больше сделки.</li>
+   <li><b>ТШ</b>: телеком шкаф.</li>
+   <li><b>Норма рабочих дней</b>: число рабочих дней в месяце по графику сотрудника.</li>
+  </ul>`}
 ];
-const fxName = c => (FXCODES.find(x => x[0] === c) || [c, c])[1];
-
-let FX = {data: null, disp: 'RUB', busy: false};
-try { FX.disp = localStorage.getItem('su-fx-disp') || 'RUB'; } catch (e) {}
-
-async function fxLoad(force) {
-  if (!force) {
-    try {
-      const c = JSON.parse(localStorage.getItem('su-fx') || 'null');
-      if (c && c.rates && Date.now() - c.ts < 3600000) return c;
-    } catch (e) {}
+const wkPlain = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+function vWiki() {
+  const q = WKQ.trim().toLowerCase();
+  const nav = WIKI.map(x => `<button data-wk="${x.id}" ${x.id === WK && !q ? 'aria-current="true"' : ''}>${x.t}</button>`).join('');
+  let body;
+  if (q) {
+    const hits = WIKI.filter(x => (x.t + ' ' + wkPlain(x.h)).toLowerCase().includes(q));
+    const snip = x => { const p = wkPlain(x.h), i = p.toLowerCase().indexOf(q); return i < 0 ? '' : (i > 50 ? '…' : '') + p.slice(Math.max(0, i - 50), i + 90) + '…'; };
+    body = `<article class="wkc"><h2>Результаты поиска</h2>` + (hits.length ? `<ul class="wkhits">${hits.map(x => `<li><button class="g" data-wk="${x.id}">${x.t}</button><div class="tag">${esc(snip(x))}</div></li>`).join('')}</ul>` : '<p>Ничего не найдено. Попробуйте другое слово.</p>') + `</article>`;
+  } else {
+    const i = Math.max(0, WIKI.findIndex(x => x.id === WK)), x = WIKI[i], pv = WIKI[i - 1], nx = WIKI[i + 1];
+    body = `<article class="wkc"><h2>${x.t}</h2>${x.h}<div class="wkfoot">${pv ? `<button data-wk="${pv.id}">← ${pv.t}</button>` : '<span></span>'}${nx ? `<button class="p" data-wk="${nx.id}">${nx.t} →</button>` : '<span></span>'}</div></article>`;
   }
-  const tries = [
-    async () => {
-      const r = await fetch('https://open.er-api.com/v6/latest/USD');
-      const j = await r.json();
-      if (!j || !j.rates || !j.rates.EUR) throw new Error('bad');
-      return {base:'USD', rates:j.rates, date:(j.time_last_update_utc || '').slice(5, 16), src:'open.er-api.com'};
-    },
-    async () => {
-      const r = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json');
-      const j = await r.json();
-      if (!j || !j.usd || !j.usd.eur) throw new Error('bad');
-      const rates = {};
-      Object.entries(j.usd).forEach(([k, v]) => { rates[k.toUpperCase()] = +v; });
-      rates.USD = 1;
-      return {base:'USD', rates, date:j.date || '', src:'currency-api'};
-    },
-    async () => {
-      const r = await fetch('https://api.frankfurter.dev/v1/latest?base=USD');
-      const j = await r.json();
-      if (!j || !j.rates) throw new Error('bad');
-      return {base:'USD', rates:{...j.rates, USD:1}, date:j.date || '', src:'ЕЦБ (frankfurter)'};
-    }
-  ];
-  for (const f of tries) {
-    try { const d = await f(); d.ts = Date.now(); localStorage.setItem('su-fx', JSON.stringify(d)); return d; }
-    catch (e) {}
-  }
-  throw new Error('нет связи');
-}
-
-const fxfmt = (v, code) => {
-  if (!isFinite(v)) return '—';
-  const a = Math.abs(v);
-  const mx = a >= 1 ? 2 : a >= 0.01 ? 4 : 6;
-  return v.toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: mx}) + ' ' + code;
-};
-
-function vFx() {
-  const opts = sel => FXCODES.map(([c, n]) => `<option value="${c}" ${c === sel ? 'selected' : ''}>${c} — ${n}</option>`).join('');
-  return `<div class="card fxcard">
-    <div class="fxbar">
-      <select id="fxDisp" aria-label="Валюта отображения">${opts(FX.disp)}</select>
-      <button data-act="fxRefresh">Обновить</button>
-      <span class="sp"></span>
-      <span class="tag" id="fxMeta">загрузка…</span>
-    </div>
-    <div class="conv">
-      <div class="qrow"><input id="fxA" type="number" min="0" step="any" inputmode="decimal" value="1000" aria-label="Сумма"><select id="fxFrom" aria-label="Из валюты">${opts('CNY')}</select></div>
-      <span class="arrow">→</span>
-      <div class="qrow"><select id="fxTo" aria-label="В валюту">${opts(FX.disp)}</select><b class="fxout" id="fxOut">—</b></div>
-    </div>
-    <div id="fxTbl"><div class="empty">Загрузка котировок…</div></div>
-    <div class="fxnote">Курсы обновляются раз в час. Для бухгалтерии и смет берите курс ЦБ на дату операции — рыночный курс задним числом не применяется.</div>
-  </div>`;
-}
-
-async function fxWire() {
-  if (!$('#fxMeta')) return;
-  const paint = () => { fxRates(); fxConv(); };
-  if (!FX.data) {
-    $('#fxMeta').textContent = 'загрузка…';
-    try { FX.data = await fxLoad(); }
-    catch (e) {
-      const m = $('#fxMeta'); if (m) m.textContent = 'нет связи';
-      const t = $('#fxTbl'); if (t) t.innerHTML = '<div class="empty">Не удалось загрузить котировки. Проверьте интернет и нажмите «Обновить».</div>';
-      return;
-    }
-  }
-  if (!$('#fxMeta')) return;   // пока грузили, пользователь ушёл на другую вкладку
-  paint();
-  const a = $('#fxA'), f = $('#fxFrom'), t = $('#fxTo'), d = $('#fxDisp');
-  if (a) a.oninput = fxConv;
-  if (f) f.onchange = () => { fxConv(); };
-  if (t) t.onchange = () => { fxConv(); };
-  if (d) d.onchange = () => {
-    FX.disp = d.value;
-    try { localStorage.setItem('su-fx-disp', FX.disp); } catch (e) {}
-    const to = $('#fxTo'); if (to) to.value = FX.disp;
-    paint();
-  };
-}
-
-function fxRates() {
-  const D = FX.data, tbl = $('#fxTbl'), meta = $('#fxMeta');
-  if (!D || !tbl) return;
-  if (meta) meta.textContent = (D.src || '') + (D.date ? ' · ' + D.date : '');
-  const disp = FX.disp;
-  const rows = FXCODES.filter(([c]) => c !== disp && D.rates[c]).map(([c, n]) => {
-    const dir = D.rates[disp] / D.rates[c];       // 1 единица валюты -> валюта отображения
-    const rev = D.rates[c] / D.rates[disp];       // 1 валюта отображения -> валюта
-    return `<tr><td>${c}<div class="sub">${esc(n)}</div></td>
-      <td class="n">${fxfmt(dir, disp)}</td>
-      <td class="n">${fxfmt(rev, c)}</td></tr>`;
-  }).join('');
-  tbl.innerHTML = `<table class="fxtb"><thead><tr><th>Код / валюта</th><th class="n">1 ед. → ${disp}</th><th class="n">1 ${disp} →</th></tr></thead><tbody>${rows}</tbody></table>`;
-}
-
-function fxConv() {
-  const D = FX.data, a = $('#fxA'), f = $('#fxFrom'), t = $('#fxTo'), out = $('#fxOut');
-  if (!D || !a || !f || !t || !out) return;
-  const r1 = D.rates[f.value], r2 = D.rates[t.value], v = +a.value || 0;
-  out.textContent = (r1 && r2) ? fxfmt(v * r2 / r1, t.value) : '—';
+  return `<div class="wiki"><div class="wkside"><input id="wks" type="search" placeholder="Поиск по справке" value="${esc(WKQ)}"><nav class="wkn">${nav}</nav></div>${body}</div>`;
 }
 
 // =====================================================================
@@ -1115,7 +1218,7 @@ const r2 = v => Math.round((+v || 0) * 100) / 100;
 const isoOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const isDayPaid = st => st === 'worked' || st === 'idle';
 const attOf = (emp, iso) => (S.attendance || []).find(a => a.employee_id === emp && a.work_date === iso);
-const pwOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файл <code>migration-v9.sql</code> и обновите страницу.</div></div>`;
+const pwOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файлы <code>migration-v9.sql</code> и <code>migration-v10.sql</code> и обновите страницу.</div></div>`;
 
 function attDayPay(emp, from, to, proj) {      // выходы по табелю за период: сколько и на какую сумму
   let n = 0, sum = 0;
@@ -1124,21 +1227,21 @@ function attDayPay(emp, from, to, proj) {      // выходы по табелю
 }
 const attAbsent = (emp, from, to) => (S.attendance || []).filter(a => a.employee_id === emp && a.work_date >= from && a.work_date <= to && ['absent', 'sick', 'vacation'].includes(a.status)).map(a => a.work_date);
 
-// Расчёт по объекту: выработка каждого (объём ÷ число участников × расценка) против ставок за его выходы на объекте
-function pieceCalc(pid) {
-  const sc = S.scope.filter(s => s.project_id === pid), byId = {}; sc.forEach(s => byId[s.id] = s);
+// Расчёт по дому (адресу): выработка каждого (объём ÷ число участников × расценка) против ставок за его выходы в этом доме
+function pieceCalc(hid) {
+  const sc = S.scope.filter(s => s.house_id === hid), byId = {}; sc.forEach(s => byId[s.id] = s);
   const plan = sc.reduce((s, x) => s + (+x.plan_qty || 0) * (+x.rate || 0), 0);
   const earn = {}, off = {}, days = {}, idle = {}, paid = {}; let done = 0;
-  S.logs.filter(l => l.project_id === pid).forEach(l => {
+  S.logs.filter(l => l.house_id === hid).forEach(l => {
     const s = byId[l.scope_id]; if (!s) return;
     const amt = (+l.qty || 0) * (+s.rate || 0), P = l.participants || []; done += amt;
     P.forEach(id => earn[id] = (earn[id] || 0) + amt / P.length);
   });
-  S.attendance.filter(a => a.project_id === pid).forEach(a => {
+  S.attendance.filter(a => a.house_id === hid).forEach(a => {
     if (a.status === 'worked') { off[a.employee_id] = (off[a.employee_id] || 0) + (+a.rate || 0); days[a.employee_id] = (days[a.employee_id] || 0) + 1; }
     else if (a.status === 'idle') idle[a.employee_id] = (idle[a.employee_id] || 0) + 1;
   });
-  S.payouts.filter(x => x.project_id === pid && x.kind === 'bonus').forEach(x => paid[x.employee_id] = (paid[x.employee_id] || 0) + (+x.amount || 0));
+  S.payouts.filter(x => x.house_id === hid && x.kind === 'bonus').forEach(x => paid[x.employee_id] = (paid[x.employee_id] || 0) + (+x.amount || 0));
   const ids = [...new Set([...Object.keys(earn), ...Object.keys(off), ...Object.keys(idle), ...Object.keys(paid)])];
   const rows = ids.map(id => { const piece = r2(earn[id]), o = r2(off[id]);
     return {id, days:days[id] || 0, idle:idle[id] || 0, off:o, piece, bonus:r2(Math.max(0, piece - o)), short:r2(Math.max(0, o - piece)), paid:r2(paid[id])}; });
@@ -1194,13 +1297,15 @@ function staffDialog(emp) {
 
 // ---------- Табель ----------
 function vAtt() {
-  if (S.hrErr) return hrOff(); if (S.pwErr) return pwOff();
+  if (S.hrErr) return hrOff(); if (S.pwErr || S.hsErr) return pwOff();
   const {y, m} = ATTM, nd = new Date(y, m + 1, 0).getDate(), emps = S.employees.filter(e => e.active);
   const head = `<div class="fbar"><button data-act="attPrev" aria-label="Предыдущий месяц">‹</button><b style="min-width:140px;align-self:center;text-align:center">${MN9[m]} ${y}</b>
     <button data-act="attNext" aria-label="Следующий месяц">›</button>
-    <select id="atp" aria-label="Проект для отметок"><option value="">Проект: основной у сотрудника</option>${S.projects.map(p => `<option value="${p.id}" ${p.id === ATTP ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <select id="atp" aria-label="Объект для отметок"><option value="">Объект: основной проект сотрудника</option>${S.projects.map(p => { const hs = housesOf(p.id);
+      return hs.length ? `<optgroup label="${esc(p.name)}">${hs.map(h => `<option value="h:${h.id}" ${ATTP === 'h:' + h.id ? 'selected' : ''}>${esc(h.address)}</option>`).join('')}</optgroup>`
+        : `<option value="p:${p.id}" ${ATTP === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)} (без дома)</option>`; }).join('')}</select>
     <button class="p" data-act="attFill">Отметить по графику до сегодня</button></div>
-    <p class="tag">Нажимайте на клетку: ✓ вышел → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П.</p>`;
+    <p class="tag">Нажимайте на клетку: ✓ вышел → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П. Чтобы выходы шли в премию дома, выберите дом в списке над сеткой.</p>`;
   if (!emps.length) return head + '<div class="card empty">Добавьте сотрудников в разделе «Сотрудники».</div>';
   let g = `<div class="attg" style="grid-template-columns:150px repeat(${nd},30px) 64px 64px"><div class="ah">Сотрудник</div>`;
   for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); g += `<div class="ah${iso === today() ? ' tdy' : ''}">${d}<small>${WD[wdOf(iso) - 1]}</small></div>`; }
@@ -1211,7 +1316,7 @@ function vAtt() {
     for (let d = 1; d <= nd; d++) {
       const iso = isoOf(y, m, d), r = attOf(e.id, iso);
       if (r && isDayPaid(r.status)) w++; else if (r) a++;
-      const tip = r ? ATT[r.status][1] + (r.project_id ? ' · ' + pname(r.project_id) : '') : (sch.includes(wdOf(iso)) ? 'Рабочий день по графику' : 'Выходной по графику');
+      const tip = r ? ATT[r.status][1] + (r.house_id ? ' · ' + hName(r.house_id) : r.project_id ? ' · ' + pname(r.project_id) : '') : (sch.includes(wdOf(iso)) ? 'Рабочий день по графику' : 'Выходной по графику');
       g += `<div class="ac-w${sch.includes(wdOf(iso)) ? '' : ' off'}"><button class="ac ${r ? r.status : ''}" data-att="${e.id}|${iso}" title="${esc(tip)}">${r ? ATT[r.status][0] : ''}</button></div>`;
     }
     g += `<div class="at">${w}</div><div class="at">${a}</div>`;
@@ -1219,49 +1324,72 @@ function vAtt() {
   g += '</div>';
   return head + `<div class="card attwrap">${g}</div>`;
 }
+// Куда отнести выход: выбранный дом, проект без дома или основной проект сотрудника
+function attTarget(e) {
+  if (ATTP.startsWith('h:')) { const h = houseOf(ATTP.slice(2)); if (h) return {project_id:h.project_id, house_id:h.id}; }
+  if (ATTP.startsWith('p:')) return {project_id:ATTP.slice(2), house_id:null};
+  return {project_id:e.project_id || (cur !== 'all' ? cur : null) || null, house_id:null};
+}
 async function attToggle(key) {
   const [empId, iso] = key.split('|'), e = S.employees.find(x => x.id === empId); if (!e) return;
   const c0 = attOf(empId, iso), next = ATT_CYCLE[(ATT_CYCLE.indexOf(c0 ? c0.status : '') + 1) % ATT_CYCLE.length];
   if (!next) { if (c0) await write(db.from('attendance').delete().eq('id', c0.id)); return; }
-  const proj = ATTP || (c0 && c0.project_id) || e.project_id || (cur !== 'all' ? cur : '') || null;
-  if (c0) return write(db.from('attendance').update({status:next, project_id:isDayPaid(next) ? proj : c0.project_id, rate:isDayPaid(next) && !(+c0.rate) ? (+e.day_rate || 0) : c0.rate}).eq('id', c0.id));
-  return write(db.from('attendance').insert({employee_id:empId, project_id:proj, work_date:iso, status:next, rate:+e.day_rate || 0}));
+  const T = attTarget(e);
+  if (c0) {
+    const paidDay = isDayPaid(next), explicit = !!ATTP;
+    return write(db.from('attendance').update({status:next,
+      project_id:paidDay ? (explicit ? T.project_id : (c0.project_id || T.project_id)) : c0.project_id,
+      house_id:paidDay ? (explicit ? T.house_id : (c0.house_id || null)) : c0.house_id,
+      rate:paidDay && !(+c0.rate) ? (+e.day_rate || 0) : c0.rate}).eq('id', c0.id));
+  }
+  return write(db.from('attendance').insert({employee_id:empId, project_id:T.project_id, house_id:T.house_id, work_date:iso, status:next, rate:+e.day_rate || 0}));
 }
 async function attFill() {
   const {y, m} = ATTM, td = today(), rows = [], nd = new Date(y, m + 1, 0).getDate();
-  S.employees.filter(e => e.active).forEach(e => { const sch = (e.schedule || []).map(Number);
+  S.employees.filter(e => e.active).forEach(e => { const sch = (e.schedule || []).map(Number), T = attTarget(e);
     for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); if (iso > td) break; if (!sch.includes(wdOf(iso)) || attOf(e.id, iso)) continue;
-      rows.push({employee_id:e.id, project_id:ATTP || e.project_id || (cur !== 'all' ? cur : null) || null, work_date:iso, status:'worked', rate:+e.day_rate || 0}); } });
+      rows.push({employee_id:e.id, project_id:T.project_id, house_id:T.house_id, work_date:iso, status:'worked', rate:+e.day_rate || 0}); } });
   if (!rows.length) return toast('Все рабочие дни по графику уже отмечены.');
   if (await write(db.from('attendance').insert(rows))) toast('Отмечено выходов: ' + rows.length);
 }
 
-// ---------- Сделка по объектам ----------
+// ---------- Сделка по домам (адресам) ----------
+let PCH = '';
+const houseOf = id => S.houses.find(h => h.id === id);
+const hName = id => (houseOf(id) || {address:'—'}).address;
+const housesOf = pid => S.houses.filter(h => h.project_id === pid);
+
 function vPiece() {
-  if (S.hrErr) return hrOff(); if (S.pwErr) return pwOff();
-  if (!S.projects.length) return '<div class="card empty">Сначала создайте проект (объект) в разделе «Проекты».</div>';
+  if (S.hrErr) return hrOff(); if (S.pwErr || S.hsErr) return pwOff();
+  if (!S.projects.length) return '<div class="card empty">Сначала создайте проект в разделе «Проекты».</div>';
   if (!S.projects.some(p => p.id === PCP)) PCP = (cur !== 'all' && S.projects.some(p => p.id === cur)) ? cur : S.projects[0].id;
-  const p = S.projects.find(x => x.id === PCP), sc = S.scope.filter(s => s.project_id === PCP), C = pieceCalc(PCP), logs = S.logs.filter(l => l.project_id === PCP);
-  const status = p.customer_status || 'work', due = status === 'paid';
+  const hs = housesOf(PCP);
+  if (!hs.some(h => h.id === PCH)) PCH = hs.length ? hs[0].id : '';
+  const projSel = `<select id="pcp" aria-label="Проект">${S.projects.map(x => `<option value="${x.id}" ${x.id === PCP ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  if (!hs.length) return `<div class="fbar">${projSel}<button class="p" data-act="addHouse">Добавить дом</button></div>
+    <div class="card empty">У проекта пока нет домов.<div class="tag" style="margin-top:8px">Дом это конкретный адрес. К нему привязываются план объёмов (камеры, ТШ), выработка, выходы сотрудников и премии.</div></div>`;
+  const h = houseOf(PCH), sc = S.scope.filter(s => s.house_id === PCH), C = pieceCalc(PCH), logs = S.logs.filter(l => l.house_id === PCH);
+  const status = h.customer_status || 'work', due = status === 'paid';
   const fact = s => logs.filter(l => l.scope_id === s.id).reduce((t, l) => t + (+l.qty || 0), 0);
   const rates = S.employees.filter(e => e.active && +e.day_rate > 0).map(e => +e.day_rate), avg = rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : 0;
-  const pd = +p.plan_days || 0, fixedPlan = pd * avg, maxDays = avg ? Math.floor(C.plan / avg) : 0;
+  const pd = +h.plan_days || 0, fixedPlan = pd * avg, maxDays = avg ? Math.floor(C.plan / avg) : 0;
   const forecast = !C.plan ? 'Добавьте виды работ с плановым объёмом и расценкой: тогда будет видна безубыточность.' :
     pd > 0 ? (C.plan - fixedPlan > 0 ? `По плану: сделка ${money(C.plan)}, ставки за ${fmt(pd)} чел.-дн. × ${money(avg)} = ${money(fixedPlan)} → премия около ${money(C.plan - fixedPlan)}.`
       : `По плану премии не будет: ставки за ${fmt(pd)} чел.-дн. (${money(fixedPlan)}) не меньше сделки (${money(C.plan)}). Недобор ${money(fixedPlan - C.plan)}.`)
-    : `План сделки ${money(C.plan)}. Премия появится, если объект выполнить не более чем за ${maxDays} чел.-дн. при средней ставке ${money(avg)}.`;
-  const bar = `<div class="fbar"><select id="pcp" aria-label="Объект">${S.projects.map(x => `<option value="${x.id}" ${x.id === PCP ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-    <select id="pcs" aria-label="Статус у заказчика">${Object.entries(CUST).map(([k, t]) => `<option value="${k}" ${k === status ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    : `План сделки ${money(C.plan)}. Премия появится, если дом выполнить не более чем за ${maxDays} чел.-дн. при средней ставке ${money(avg)}.`;
+  const bar = `<div class="fbar">${projSel}<select id="pch" aria-label="Дом (адрес)">${hs.map(x => `<option value="${x.id}" ${x.id === PCH ? 'selected' : ''}>${esc(x.address)}</option>`).join('')}</select>
+    <button data-act="addHouse">Добавить дом</button>${editBtn('houses:' + PCH)}${delBtn('houses:' + PCH, 'Удалить дом')}</div>
+    <div class="fbar"><select id="pcs" aria-label="Статус у заказчика">${Object.entries(CUST).map(([k, t]) => `<option value="${k}" ${k === status ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <label class="inl">План, чел.-дней <input id="ppd" type="number" min="0" step="any" value="${pd || ''}" style="width:90px"></label>
     <button class="p" data-act="addLog">Внести выработку</button><button data-act="addScope">Добавить вид работ</button></div>`;
   const hero = `<div class="hero"><div class="k big"><b>${money(C.done)}</b><span style="display:block">Выработка по сделке${C.plan ? ' из ' + money(C.plan) : ''}</span></div>
     <div class="k"><b>${money(C.rows.reduce((s, r) => s + r.off, 0))}</b><span>Ставки за выходы</span></div>
     <div class="k"><b>${money(C.rows.reduce((s, r) => s + r.bonus, 0))}</b><span>Премии</span></div>
-    <div class="k"><b>${esc(CUST[status])}</b><span>Статус объекта</span></div></div><p class="tag">${esc(forecast)}</p>`;
+    <div class="k"><b>${esc(CUST[status])}</b><span>Статус дома</span></div></div><p class="tag">${esc(forecast)}</p>`;
   const scT = sc.length ? `<h3 class="sec">План объёмов</h3><div class="card"><table><thead><tr><th>Вид работ</th><th class="n">План</th><th class="n">Выполнено</th><th class="n">Осталось</th><th class="n">Расценка</th><th class="n">Сумма плана</th><th></th></tr></thead><tbody>` +
     sc.map(s => { const f = fact(s); return `<tr><td>${esc(s.work_type)}</td><td class="n">${fmt(s.plan_qty)} ${esc(s.unit)}</td><td class="n">${fmt(f)} ${esc(s.unit)}</td><td class="n">${fmt(Math.max(0, s.plan_qty - f))} ${esc(s.unit)}</td>
       <td class="n">${money(s.rate)}</td><td class="n">${money(s.plan_qty * s.rate)}</td><td style="white-space:nowrap">${editBtn('scope_items:' + s.id)}${delBtn('scope_items:' + s.id)}</td></tr>`; }).join('') + `</tbody></table></div>`
-    : '<div class="card empty">У объекта пока нет видов работ. Добавьте, например, «Камера» и «Телеком шкаф (ТШ)» с плановым количеством и расценкой.</div>';
+    : '<div class="card empty">У дома пока нет видов работ. Добавьте, например, «Камера» и «Телеком шкаф (ТШ)» с плановым количеством и расценкой.</div>';
   const emp = id => S.employees.find(e => e.id === id);
   const resT = C.rows.length ? `<h3 class="sec">Итоги по сотрудникам</h3><div class="card"><table><thead><tr><th>Сотрудник</th><th class="n">Выходов</th><th class="n">Ставки за выходы</th><th class="n">Сделка</th><th class="n">Премия</th><th class="n">Выплачено</th><th>Статус</th></tr></thead><tbody>` +
     C.rows.map(r => { const left = r2(r.bonus - r.paid);
@@ -1269,7 +1397,7 @@ function vPiece() {
         : left <= 0 ? '<span class="chip ok">выплачено</span>'
         : due ? `<button class="p" data-act="payBonus" data-emp="${r.id}" data-amt="${left}">Выплатить ${esc(money(left))}</button>` : '<span class="chip">ждёт оплаты заказчиком</span>';
       return `<tr><td>${esc((emp(r.id) || {name:'—'}).name)}</td><td class="n">${r.days}${r.idle ? ' + ' + r.idle + ' прост.' : ''}</td><td class="n">${money(r.off)}</td><td class="n">${money(r.piece)}</td><td class="n"><b>${money(r.bonus)}</b></td><td class="n">${money(r.paid)}</td><td>${st}</td></tr>`; }).join('') + `</tbody></table></div>
-    <p class="tag">Премия = сделка − ставки за выходы на этом объекте (если больше нуля). Недобор не переносится и не удерживается. Премия к выплате после статуса «Оплачен заказчиком».</p>` : '';
+    <p class="tag">Премия = сделка − ставки за выходы в этом доме (если больше нуля). Недобор не переносится и не удерживается. Премия к выплате после статуса «Оплачен заказчиком».</p>` : '';
   const logT = logs.length ? `<h3 class="sec">Журнал выработки</h3><div class="card"><table><thead><tr><th>Дата</th><th>Вид работ</th><th class="n">Объём</th><th>Участники (поровну)</th><th></th></tr></thead><tbody>` +
     logs.slice().sort((a, b) => b.work_date.localeCompare(a.work_date)).map(l => { const s = sc.find(x => x.id === l.scope_id) || {work_type:'—', unit:'', rate:0}, P = l.participants || [];
       return `<tr><td>${esc(dfmt(l.work_date))}</td><td>${esc(s.work_type)}</td><td class="n">${fmt(l.qty)} ${esc(s.unit)}<div class="tag">${money(l.qty * s.rate)}</div></td>
@@ -1278,26 +1406,39 @@ function vPiece() {
   return bar + hero + scT + resT + logT;
 }
 
+function houseDialog(ed) {
+  formDialog(ed ? 'Изменить дом' : 'Новый дом', [{k:'address', l:'Адрес дома (например, ул. Липовая, 12)'},
+    {k:'customer_status', l:'Статус у заказчика', o:Object.entries(CUST)}, {k:'plan_days', l:'План, человеко-дней (необязательно)', t:'number'}, {k:'note', l:'Заметка'}],
+    ed ? {...ed, plan_days:ed.plan_days || ''} : {customer_status:'work', plan_days:''}, async v => {
+    if (!v.address.trim()) return 'Укажите адрес.';
+    const row = {project_id:PCP, address:v.address.trim(), customer_status:v.customer_status, plan_days:+v.plan_days || 0, note:v.note.trim(),
+      customer_paid_at:v.customer_status === 'paid' ? ((ed && ed.customer_paid_at) || today()) : null};
+    const ok = await write(ed ? db.from('houses').update(row).eq('id', ed.id) : db.from('houses').insert(row));
+    if (ok && !ed) { const nh = S.houses.filter(x => x.project_id === PCP).slice(-1)[0]; if (nh) { PCH = nh.id; const el = $('#pch'); if (el) el.value = nh.id; render(); } }
+  });
+}
+
 function scopeDialog(ed) {
   formDialog(ed ? 'Изменить вид работ' : 'Новый вид работ', [{k:'work_type', l:'Вид работ (например, Камера, Телеком шкаф (ТШ))'}, {k:'unit', l:'Единица'},
     {k:'plan_qty', l:'Плановое количество', t:'number'}, {k:'rate', l:'Расценка за единицу, ₽', t:'number'}], ed || {unit:'шт'}, async v => {
     if (!v.work_type.trim()) return 'Укажите вид работ.';
-    const row = {project_id:PCP, work_type:v.work_type.trim(), unit:v.unit.trim() || 'шт', plan_qty:+v.plan_qty || 0, rate:+v.rate || 0};
+    const row = {project_id:PCP, house_id:PCH, work_type:v.work_type.trim(), unit:v.unit.trim() || 'шт', plan_qty:+v.plan_qty || 0, rate:+v.rate || 0};
     await write(ed ? db.from('scope_items').update(row).eq('id', ed.id) : db.from('scope_items').insert(row));
   });
 }
 
 function logDialog(ed) {
-  const sc = S.scope.filter(s => s.project_id === PCP);
+  const sc = S.scope.filter(s => s.house_id === PCH);
+  if (!PCH) return toast('Сначала добавьте дом (адрес) в проекте.');
   if (!sc.length) return toast('Сначала добавьте виды работ с расценкой.');
   const d = $('#dlg'), emps = S.employees.filter(e => e.active || (ed && (ed.participants || []).includes(e.id)));
   if (!emps.length) return toast('Нет активных сотрудников.');
   const date0 = ed ? ed.work_date : today();
-  const atWork = S.attendance.filter(a => a.project_id === PCP && a.work_date === date0 && a.status === 'worked').map(a => a.employee_id);
+  const atWork = S.attendance.filter(a => a.house_id === PCH && a.work_date === date0 && a.status === 'worked').map(a => a.employee_id);
   const mine = emps.filter(e => e.project_id === PCP).map(e => e.id);
   const sel = new Set(ed ? (ed.participants || []) : (atWork.length ? atWork : (mine.length ? mine : emps.map(e => e.id))));
   const foremen = emps.filter(e => e.foreman);
-  d.innerHTML = `<h2>${ed ? 'Изменить выработку' : 'Внести выработку'}: ${esc(pname(PCP))}</h2>
+  d.innerHTML = `<h2>${ed ? 'Изменить выработку' : 'Внести выработку'}</h2><p class="tag" style="margin:-6px 0 6px">${esc(pname(PCP))} · ${esc(hName(PCH))}</p>
   <label>Вид работ</label><select id="lS">${sc.map(s => `<option value="${s.id}" ${ed && ed.scope_id === s.id ? 'selected' : ''}>${esc(s.work_type)} (${esc(s.unit)}), ${esc(money(s.rate))}</option>`).join('')}</select>
   <div class="qrow"><div style="flex:1"><label>Дата</label><input id="lD" type="date" value="${esc(date0)}"></div><div style="flex:1"><label>Количество</label><input id="lQ" type="number" min="0" step="any" value="${ed ? ed.qty : ''}"></div></div>
   <label>Участники: объём делится между ними поровну</label><div class="ptgrid" id="lP">${emps.map(e => `<button type="button" data-pt="${e.id}" aria-pressed="${sel.has(e.id)}">${esc(e.name)}</button>`).join('')}</div>
@@ -1315,7 +1456,7 @@ function logDialog(ed) {
     const qty = +$('#lQ').value, P = parts(), err = m => $('#lErr').textContent = m;
     if (!(qty > 0)) return err('Укажите количество больше нуля.');
     if (!P.length) return err('Выберите хотя бы одного участника.');
-    const row = {project_id:PCP, scope_id:$('#lS').value, work_date:$('#lD').value || today(), qty, participants:P, foreman_id:$('#lF').value || null, note:$('#lN').value.trim()};
+    const row = {project_id:PCP, house_id:PCH, scope_id:$('#lS').value, work_date:$('#lD').value || today(), qty, participants:P, foreman_id:$('#lF').value || null, note:$('#lN').value.trim()};
     $('#lOk').disabled = true;
     const ok = await write(ed ? db.from('work_logs').update(row).eq('id', ed.id) : db.from('work_logs').insert(row));
     if (ok) d.close(); else $('#lOk').disabled = false;
@@ -1469,7 +1610,8 @@ function payDialog(ed, preset) {
       title = $('#pTi').value.trim();
       if (k === 'piece') { if (!title) return err('Опишите, какая работа выполнена.'); qty = +$('#pQ').value || 0; unit = $('#pU').value.trim(); rate = +$('#pRp').value || 0; }
     }
-    const row = {employee_id:$('#pE').value, project_id:$('#pJ').value || null, kind:k, date_from:from, date_to:to, weekdays:wk, days, rate, qty, unit,
+    const hid = (preset && preset.house_id) || (ed && ed.house_id) || null;
+    const row = {employee_id:$('#pE').value, project_id:$('#pJ').value || null, house_id:(hid && (houseOf(hid) || {}).project_id === $('#pJ').value) ? hid : null, kind:k, date_from:from, date_to:to, weekdays:wk, days, rate, qty, unit,
       salary, norm_days, absent:abs, amount, payment:$('#pM').value, title, note:$('#pN').value.trim()};
     $('#pOk').disabled = true;
     const ok = await write(ed ? db.from('payouts').update(row).eq('id', ed.id) : db.from('payouts').insert(row));
@@ -1491,10 +1633,10 @@ function exportPayXlsx() {
   const inP = d => (!PF.from || d >= PF.from) && (!PF.to || d <= PF.to);
   const attRows = (S.attendance || []).filter(a => inP(a.work_date) && (!PF.emp || a.employee_id === PF.emp) && (cur === 'all' || a.project_id === cur))
     .sort((a, b) => a.work_date.localeCompare(b.work_date)).map(a => ({'Дата':a.work_date, 'Сотрудник':empName(a.employee_id), 'Статус':ATT[a.status][1], 'Проект':a.project_id ? pname(a.project_id) : '', 'Ставка за выход':isDayPaid(a.status) ? +a.rate : ''}));
-  const bonusRows = []; S.projects.filter(p => cur === 'all' || p.id === cur).forEach(p => { const C = pieceCalc(p.id);
-    C.rows.forEach(r => bonusRows.push({'Объект':p.name, 'Статус у заказчика':CUST[p.customer_status || 'work'], 'Сотрудник':empName(r.id), 'Выходов':r.days, 'Ставки за выходы':r.off, 'Сделка':r.piece, 'Премия':r.bonus, 'Недобор':r.short, 'Выплачено премии':r.paid, 'Осталось выплатить':Math.max(0, r2(r.bonus - r.paid))})); });
+  const bonusRows = []; S.houses.filter(h => cur === 'all' || h.project_id === cur).forEach(h => { const C = pieceCalc(h.id);
+    C.rows.forEach(r => bonusRows.push({'Проект':pname(h.project_id), 'Дом (адрес)':h.address, 'Статус у заказчика':CUST[h.customer_status || 'work'], 'Сотрудник':empName(r.id), 'Выходов':r.days, 'Ставки за выходы':r.off, 'Сделка':r.piece, 'Премия':r.bonus, 'Недобор':r.short, 'Выплачено премии':r.paid, 'Осталось выплатить':Math.max(0, r2(r.bonus - r.paid))})); });
   const wb = XLSX.utils.book_new();
-  [['Выплаты', rows], ['По сотрудникам', Object.values(E)], ['Табель', attRows], ['Сделка по объектам', bonusRows], ['Сотрудники', staff]].forEach(([n, r]) => {
+  [['Выплаты', rows], ['По сотрудникам', Object.values(E)], ['Табель', attRows], ['Сделка по домам', bonusRows], ['Сотрудники', staff]].forEach(([n, r]) => {
     const ws = XLSX.utils.json_to_sheet(r.length ? r : [{'Нет данных':''}]); autoCols(ws); XLSX.utils.book_append_sheet(wb, ws, n); });
   deliverXlsx(wb, 'stroyuchet_vyplaty_' + (PF.from || 'all') + '_' + (PF.to || 'all') + '.xlsx', 'Отчёт по выплатам сотрудникам');
 }
@@ -1832,9 +1974,12 @@ async function viewClick(e) {
   if (D.act === 'attPrev') { ATTM.m--; if (ATTM.m < 0) { ATTM.m = 11; ATTM.y--; } return render(); }
   if (D.act === 'attNext') { ATTM.m++; if (ATTM.m > 11) { ATTM.m = 0; ATTM.y++; } return render(); }
   if (D.act === 'attFill') return attFill();
+  if (D.act === 'addHouse') return houseDialog();
   if (D.act === 'addScope') return scopeDialog();
+  if (D.wk) { WK = D.wk; WKQ = ''; const si = $('#wks'); if (si) si.value = ''; window.scrollTo(0, 0); return render(); }
+  if (D.go) { tab = D.go; armed = ''; window.scrollTo(0, 0); return render(); }
   if (D.act === 'addLog') return logDialog();
-  if (D.act === 'payBonus') return payDialog(null, {kind:'bonus', employee_id:D.emp, project_id:PCP, amount:+D.amt, title:'Премия по объекту «' + pname(PCP) + '»'});
+  if (D.act === 'payBonus') return payDialog(null, {kind:'bonus', employee_id:D.emp, project_id:PCP, house_id:PCH, amount:+D.amt, title:'Премия: ' + pname(PCP) + ', ' + hName(PCH)});
   if (D.act === 'addEmp') return staffDialog();
   if (D.act === 'addPay') return payDialog();
   if (D.act === 'payXlsx') return exportPayXlsx();
@@ -1857,6 +2002,7 @@ async function viewClick(e) {
     if (tbl === 'suppliers') return supplierDialog(S.suppliers.find(x => x.id === id));
     if (tbl === 'projects') return editProject(S.projects.find(x => x.id === id));
     if (tbl === 'employees') return staffDialog(S.employees.find(x => x.id === id));
+    if (tbl === 'houses') return houseDialog(houseOf(id));
     if (tbl === 'scope_items') return scopeDialog(S.scope.find(x => x.id === id));
     if (tbl === 'work_logs') return logDialog(S.logs.find(x => x.id === id));
     if (tbl === 'payouts') return payDialog(S.payouts.find(x => x.id === id));
@@ -1889,21 +2035,12 @@ async function viewClick(e) {
     } catch (err) { toast('Браузер не поддерживает уведомления.'); }
     return;
   }
-  // ===== ДОБАВЛЕНО: валюты =====
-  if (D.act === 'fxRefresh') {
-    if (FX.busy) return;
-    FX.busy = true; t.disabled = true;
-    try { FX.data = await fxLoad(true); }
-    catch (e) { toast('Не удалось обновить котировки: нет связи.'); }
-    finally { FX.busy = false; t.disabled = false; }
-    fxRates(); fxConv();
-    return;
-  }
 }
 
 // ---------- Тема и адаптация ----------
 let theme = 'auto';
 try { theme = localStorage.getItem('su-theme') || 'auto'; } catch (e) {}
+try { localStorage.removeItem('su-fx'); localStorage.removeItem('su-fx-disp'); } catch (e) {}   // остатки старой функции курсов
 const THEME_NAME = {auto:'как в системе', light:'светлая', dark:'тёмная'};
 function applyTheme() {
   const r = document.documentElement;
