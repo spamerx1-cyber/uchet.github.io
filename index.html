@@ -1086,8 +1086,7 @@ const WIKI = [
    <li><b>Выплаты</b> (раздел «Выплаты»): выплаты, сводка по сотрудникам, табель, сделка по домам, список сотрудников.</li>
   </ul>
   <h3>Поделиться</h3>
-  <p>Кнопка «Поделиться» рядом с «Выгрузить в Excel». На телефоне сначала предлагается отправить сам файл через системное меню. Если это невозможно, открывается окно «Отчёт готов» с кнопками: скачать файл, отправить в MAX, в Telegram, по электронной почте, другие приложения, скопировать ссылку.</p>
-  <p>Почта и Telegram получают <b>ссылку</b> на файл (из браузера прикрепить файл к письму нельзя). <b>Ссылка действует 2 часа</b>, файлы удаляются при следующем входе в приложение.</p>
+  <p>Кнопка «Поделиться» рядом с «Выгрузить в Excel». На телефоне сначала предлагается отправить сам файл через системное меню. Если это невозможно, открывается окно «Отчёт готов» с кнопкой «Скачать файл».</p>
   <h3>Работа в MAX</h3>
   <p>В мини-приложении MAX обычное скачивание не поддерживается, поэтому и «Выгрузить в Excel», и выгрузка календаря открывают то же окно «Отчёт готов»: нажмите «Скачать файл».</p>`},
  {id:'faq', t:'Вопросы и ответы', h:`
@@ -1102,7 +1101,7 @@ const WIKI = [
   <h3>Как исправить закупку, где цена введена за бухту, а количество в метрах?</h3>
   <p>«Журнал» → «Изменить» у записи: выберите единицу «бухта» и введите цену за бухту, итог проверьте в строке «Итого».</p>
   <h3>Excel не скачивается в MAX</h3>
-  <p>В MAX файл открывается через окно «Отчёт готов»: нажмите «Скачать файл». Если не сработало, нажмите «Скопировать ссылку» и откройте её в браузере.</p>
+  <p>В MAX файл открывается через окно «Отчёт готов»: нажмите «Скачать файл».</p>
   <h3>Где хранятся данные? Увидит ли их кто-то ещё?</h3>
   <p>В защищённой базе вашего аккаунта. Другие пользователи видят только свои данные.</p>
   <h3>Как поменять название организации?</h3>
@@ -1695,7 +1694,7 @@ const openExt = u => { if (MX && MX.openLink) { try { return MX.openLink(u); } c
 function openFile(url, name) {
   if (MX && MX.downloadFile) {
     try { return MX.downloadFile(url, name).then(r => { if (r && r.status === 'cancelled') toast('Скачивание отменено'); })
-      .catch(e => toast('Не удалось скачать файл' + (e && e.error ? ' (' + e.error.code + ')' : '') + '. Попробуйте «Скопировать ссылку».')); } catch (e) {}
+      .catch(e => toast('Не удалось скачать файл' + (e && e.error ? ' (' + e.error.code + ')' : '') + '. Попробуйте ещё раз.')); } catch (e) {}
   }
   const a = document.createElement('a'); a.href = url; a.download = name; a.rel = 'noopener'; a.target = '_blank'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
@@ -1724,24 +1723,11 @@ function deliverXlsx(wb, name, title) {
 
 function fileDialog({url, name, title, text}) {
   const d = $('#dlg'), enc = encodeURIComponent, body = text + '\n' + url;
-  d.innerHTML = `<h2>Отчёт готов</h2><p class="tag" style="margin:0 0 12px">${esc(name)} · ссылка действует 2 часа</p>
-  <div class="shr"><button class="p" id="fDl">Скачать файл</button><button id="fMax">Отправить в MAX</button><button id="fTg">Отправить в Telegram</button>
-  <button id="fMail">Отправить по электронной почте</button><button id="fNat">Другие приложения…</button><button id="fCp">Скопировать ссылку</button></div>
+  d.innerHTML = `<h2>Отчёт готов</h2><p class="tag" style="margin:0 0 12px">${esc(name)}</p>
+  <div class="shr"><button class="p" id="fDl">Скачать файл</button></div>
   <div class="foot"><button id="fX">Закрыть</button></div>`;
   $('#fX').onclick = () => d.close();
   $('#fDl').onclick = () => openFile(url, name);
-  $('#fMax').onclick = () => {
-    if (MX && MX.shareMaxContent) { try { return MX.shareMaxContent({text, link:url}).catch(() => {}); } catch (e) {} }
-    openExt('https://max.ru/:share?text=' + enc(body));
-  };
-  $('#fTg').onclick = () => openExt('https://t.me/share/url?url=' + enc(url) + '&text=' + enc(text));
-  $('#fMail').onclick = () => { const u = 'mailto:?subject=' + enc(title) + '&body=' + enc(body); if (MX && MX.openLink) { try { return MX.openLink(u); } catch (e) {} } location.href = u; };
-  $('#fNat').onclick = () => {
-    if (MX && MX.shareContent) { try { return MX.shareContent({text, link:url}).catch(() => {}); } catch (e) {} }
-    if (navigator.share) return navigator.share({title, text, url}).catch(() => {});
-    copyText(url);
-  };
-  $('#fCp').onclick = () => copyText(url);
   d.showModal();
 }
 
