@@ -340,19 +340,31 @@ function renderAuthKeep(msg) {
 }
 
 // ---------- Данные ----------
+let lastLoadEnd = 0;
+async function fetchAll(table, orders) {
+  const out = [], step = 1000;
+  for (let from = 0; ; from += step) {
+    let q = db.from(table).select('*').range(from, from + step - 1);
+    [...orders, ['id', true]].forEach(([c, asc]) => q = q.order(c, {ascending: asc}));
+    const {data, error} = await q;
+    if (error) return {data: null, error};
+    out.push(...data);
+    if (data.length < step) return {data: out, error: null};
+  }
+}
 async function load() {
   const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr] = await Promise.all([
-    db.from('projects').select('*').order('created_at'),
-    db.from('items').select('*').order('name'),
-    db.from('entries').select('*').order('date', {ascending:false}).order('created_at', {ascending:false}),
-    db.from('suppliers').select('*').order('name'),
-    db.from('events').select('*').order('event_date'),
-    db.from('employees').select('*').order('name'),
-    db.from('payouts').select('*').order('date_from', {ascending:false}).order('created_at', {ascending:false}),
-    db.from('attendance').select('*').order('work_date'),
-    db.from('scope_items').select('*').order('created_at'),
-    db.from('work_logs').select('*').order('work_date', {ascending:false}),
-    db.from('houses').select('*').order('created_at')
+    fetchAll('projects', [['created_at', true]]),
+    fetchAll('items', [['name', true]]),
+    fetchAll('entries', [['date', false], ['created_at', false]]),
+    fetchAll('suppliers', [['name', true]]),
+    fetchAll('events', [['event_date', true]]),
+    fetchAll('employees', [['name', true]]),
+    fetchAll('payouts', [['date_from', false], ['created_at', false]]),
+    fetchAll('attendance', [['work_date', true]]),
+    fetchAll('scope_items', [['created_at', true]]),
+    fetchAll('work_logs', [['work_date', false]]),
+    fetchAll('houses', [['created_at', true]])
   ]);
   const bad = p.error || i.error || e.error || sp.error;
   if (bad) return toast('Не удалось загрузить данные: ' + bad.message);
@@ -372,17 +384,18 @@ async function load() {
   };
   if (cur !== 'all' && !S.projects.some(x => x.id === cur)) cur = 'all';
   if (F.sup && F.sup !== '__none' && !S.suppliers.some(x => x.id === F.sup)) F.sup = '';
+  lastLoadEnd = Date.now();
   render();
   checkReminders();
 }
 
 function subscribe() {
   chan = db.channel('stroyuchet')
-    .on('postgres_changes', {event:'*', schema:'public'}, () => { clearTimeout(timer); timer = setTimeout(load, 250); })
+    .on('postgres_changes', {event:'*', schema:'public'}, () => { clearTimeout(timer); timer = setTimeout(() => { if (Date.now() - lastLoadEnd > 800) load(); }, 250); })
     .subscribe(st => { live = st === 'SUBSCRIBED'; const d = $('#dot'); if (d) d.className = 'dot' + (live ? ' on' : ''); });
 }
 
-async function start() { renderShell(); await load(); subscribe(); startReminders(); }
+async function start() { renderShell(); await load(); subscribe(); startReminders(); cleanupReports(); }
 function stop() { if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
   S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
@@ -688,7 +701,7 @@ function sortEv(a, b) {
 function vCalendar() {
   if (S.evErr) return `<div class="card empty">Календарь не подключён.
     <div class="tag" style="margin-top:10px;max-width:520px;margin-left:auto;margin-right:auto">
-    Выполните в Supabase → SQL Editor скрипт <code>events.sql</code>: он создаёт таблицу <code>events</code> с правами доступа.</div></div>`;
+    Выполните в Supabase → SQL Editor скрипт <code>migration-v11.sql</code>: он приводит таблицу <code>events</code> к нужной схеме.<br>Ответ сервера: ${esc(S.evErr)}</div></div>`;
 
   const Y = calC.getFullYear(), M = calC.getMonth();
   const off = (new Date(Y, M, 1).getDay() + 6) % 7;
@@ -1001,7 +1014,7 @@ const WIKI = [
    <li><b>Роль:</b> сотрудник или бригадир (бригадир распределяет объёмы выработки).</li>
    <li><b>Статус:</b> «Работает» или «В архиве».</li>
   </ul>
-  <div class="wknote">Вместо удаления переводите сотрудника в архив: его выплаты и история сохранятся. При удалении сотрудника удаляются и все его выплаты и отметки табеля.</div>
+  <div class="wknote">Вместо удаления переводите сотрудника в архив: его выплаты и история сохранятся. Сотрудника с выплатами или табелем удалить нельзя, только перевести в архив.</div>
   ${go('staff', 'Сотрудники')}`},
  {id:'att', t:'Табель', h:`
   <p>Сетка по месяцу: строки это сотрудники, столбцы дни. Нажимайте на клетку, статус меняется по кругу:</p>
@@ -1074,7 +1087,7 @@ const WIKI = [
   </ul>
   <h3>Поделиться</h3>
   <p>Кнопка «Поделиться» рядом с «Выгрузить в Excel». На телефоне сначала предлагается отправить сам файл через системное меню. Если это невозможно, открывается окно «Отчёт готов» с кнопками: скачать файл, отправить в MAX, в Telegram, по электронной почте, другие приложения, скопировать ссылку.</p>
-  <p>Почта и Telegram получают <b>ссылку</b> на файл (из браузера прикрепить файл к письму нельзя). <b>Ссылка действует 24 часа</b>, файлы удаляются автоматически.</p>
+  <p>Почта и Telegram получают <b>ссылку</b> на файл (из браузера прикрепить файл к письму нельзя). <b>Ссылка действует 2 часа</b>, файлы удаляются при следующем входе в приложение.</p>
   <h3>Работа в MAX</h3>
   <p>В мини-приложении MAX обычное скачивание не поддерживается, поэтому и «Выгрузить в Excel», и выгрузка календаря открывают то же окно «Отчёт готов»: нажмите «Скачать файл».</p>`},
  {id:'faq', t:'Вопросы и ответы', h:`
@@ -1169,7 +1182,7 @@ const payroll = pid => S.payouts.filter(x => x.project_id === pid).reduce((s, x)
 const payIn = pid => S.payouts.filter(x => x.project_id === pid && (!F.from || x.date_to >= F.from) && (!F.to || x.date_from <= F.to)).reduce((s, x) => s + (+x.amount || 0), 0);
 const pays = () => S.payouts.filter(x => (cur === 'all' || x.project_id === cur) && (!PF.emp || x.employee_id === PF.emp) && (!PF.kind || x.kind === PF.kind)
   && (!PF.from || x.date_to >= PF.from) && (!PF.to || x.date_from <= PF.to));
-const hrOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файл <code>migration-v6.sql</code> и обновите страницу.</div></div>`;
+const hrOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файл <code>migration-v6.sql</code> и обновите страницу.<br>Ответ сервера: ${esc(S.hrErr)}</div></div>`;
 
 function vPay() {
   if (S.hrErr) return hrOff();
@@ -1218,7 +1231,7 @@ const r2 = v => Math.round((+v || 0) * 100) / 100;
 const isoOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const isDayPaid = st => st === 'worked' || st === 'idle';
 const attOf = (emp, iso) => (S.attendance || []).find(a => a.employee_id === emp && a.work_date === iso);
-const pwOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файлы <code>migration-v9.sql</code> и <code>migration-v10.sql</code> и обновите страницу.</div></div>`;
+const pwOff = () => `<div class="card empty">Раздел не подключён.<div class="tag" style="margin-top:10px">Выполните в Supabase → SQL Editor файлы <code>migration-v9.sql</code> и <code>migration-v10.sql</code> и обновите страницу.<br>Ответ сервера: ${esc(S.pwErr || S.hsErr)}</div></div>`;
 
 function attDayPay(emp, from, to, proj) {      // выходы по табелю за период: сколько и на какую сумму
   let n = 0, sum = 0;
@@ -1234,7 +1247,7 @@ function pieceCalc(hid) {
   const earn = {}, off = {}, days = {}, idle = {}, paid = {}; let done = 0;
   S.logs.filter(l => l.house_id === hid).forEach(l => {
     const s = byId[l.scope_id]; if (!s) return;
-    const amt = (+l.qty || 0) * (+s.rate || 0), P = l.participants || []; done += amt;
+    const amt = (+l.qty || 0) * (+(l.rate ?? s.rate) || 0), P = l.participants || []; done += amt;
     P.forEach(id => earn[id] = (earn[id] || 0) + amt / P.length);
   });
   S.attendance.filter(a => a.house_id === hid).forEach(a => {
@@ -1256,8 +1269,8 @@ function vStaff() {
   (S.employees.length ? `<div class="card"><table><thead><tr><th>Сотрудник</th><th>Контакты</th><th>График</th><th>Оплата</th><th>Проект</th><th class="n">Выплачено</th><th></th></tr></thead><tbody>` +
    S.employees.map(e => `<tr class="${e.active ? '' : 'arch'}"><td>${esc(e.name)}<div class="tag">${esc(e.position || '—')}${e.foreman ? ' · бригадир' : ''}${e.active ? '' : ' · в архиве'}</div></td><td>${esc(e.phone || '—')}</td>
    <td>${esc(shiftText(e))}</td><td>${esc(pay(e))}</td><td>${e.project_id ? esc(pname(e.project_id)) : '—'}</td>
-   <td class="n">${money(paid(e.id))}</td><td style="white-space:nowrap">${editBtn('employees:' + e.id)}${delBtn('employees:' + e.id)}</td></tr>`).join('') + `</tbody></table></div>
-   <p class="tag">Чтобы сохранить историю выплат, переведите сотрудника в архив через «Изменить»: при удалении его выплаты тоже удаляются.</p>`
+   <td class="n">${money(paid(e.id))}</td><td style="white-space:nowrap">${editBtn('employees:' + e.id)}${(S.payouts.some(x => x.employee_id === e.id) || S.attendance.some(a => a.employee_id === e.id) || S.logs.some(l => (l.participants || []).includes(e.id))) ? '' : delBtn('employees:' + e.id)}</td></tr>`).join('') + `</tbody></table></div>
+   <p class="tag">Чтобы сохранить историю выплат, переведите сотрудника в архив через «Изменить»: сотрудника с выплатами или табелем удалить нельзя.</p>`
    : '<div class="card empty">Добавьте сотрудников: у каждого свой оклад, ставка за выход и график работы.</div>');
 }
 
@@ -1338,8 +1351,8 @@ async function attToggle(key) {
   if (c0) {
     const paidDay = isDayPaid(next), explicit = !!ATTP;
     return write(db.from('attendance').update({status:next,
-      project_id:paidDay ? (explicit ? T.project_id : (c0.project_id || T.project_id)) : c0.project_id,
-      house_id:paidDay ? (explicit ? T.house_id : (c0.house_id || null)) : c0.house_id,
+      project_id:(paidDay && !c0.house_id && T.house_id) ? T.project_id : (paidDay ? (c0.project_id || T.project_id) : c0.project_id),
+      house_id:(paidDay && !c0.house_id && T.house_id) ? T.house_id : c0.house_id,
       rate:paidDay && !(+c0.rate) ? (+e.day_rate || 0) : c0.rate}).eq('id', c0.id));
   }
   return write(db.from('attendance').insert({employee_id:empId, project_id:T.project_id, house_id:T.house_id, work_date:iso, status:next, rate:+e.day_rate || 0}));
@@ -1400,8 +1413,8 @@ function vPiece() {
     <p class="tag">Премия = сделка − ставки за выходы в этом доме (если больше нуля). Недобор не переносится и не удерживается. Премия к выплате после статуса «Оплачен заказчиком».</p>` : '';
   const logT = logs.length ? `<h3 class="sec">Журнал выработки</h3><div class="card"><table><thead><tr><th>Дата</th><th>Вид работ</th><th class="n">Объём</th><th>Участники (поровну)</th><th></th></tr></thead><tbody>` +
     logs.slice().sort((a, b) => b.work_date.localeCompare(a.work_date)).map(l => { const s = sc.find(x => x.id === l.scope_id) || {work_type:'—', unit:'', rate:0}, P = l.participants || [];
-      return `<tr><td>${esc(dfmt(l.work_date))}</td><td>${esc(s.work_type)}</td><td class="n">${fmt(l.qty)} ${esc(s.unit)}<div class="tag">${money(l.qty * s.rate)}</div></td>
-      <td>${P.map(id => esc((emp(id) || {name:'—'}).name)).join(', ') || '—'}<div class="tag">${P.length ? 'по ' + fmt(l.qty / P.length) + ' ' + esc(s.unit) + ' = ' + money(l.qty * s.rate / P.length) : ''}${l.foreman_id ? ' · распределил: ' + esc((emp(l.foreman_id) || {name:'—'}).name) : ''}${l.note ? ' · ' + esc(l.note) : ''}</div></td>
+      return `<tr><td>${esc(dfmt(l.work_date))}</td><td>${esc(s.work_type)}</td><td class="n">${fmt(l.qty)} ${esc(s.unit)}<div class="tag">${money(l.qty * (l.rate ?? s.rate))}</div></td>
+      <td>${P.map(id => esc((emp(id) || {name:'—'}).name)).join(', ') || '—'}<div class="tag">${P.length ? 'по ' + fmt(l.qty / P.length) + ' ' + esc(s.unit) + ' = ' + money(l.qty * (l.rate ?? s.rate) / P.length) : ''}${l.foreman_id ? ' · распределил: ' + esc((emp(l.foreman_id) || {name:'—'}).name) : ''}${l.note ? ' · ' + esc(l.note) : ''}</div></td>
       <td style="white-space:nowrap">${editBtn('work_logs:' + l.id)}${delBtn('work_logs:' + l.id)}</td></tr>`; }).join('') + `</tbody></table></div>` : '';
   return bar + hero + scT + resT + logT;
 }
@@ -1456,7 +1469,7 @@ function logDialog(ed) {
     const qty = +$('#lQ').value, P = parts(), err = m => $('#lErr').textContent = m;
     if (!(qty > 0)) return err('Укажите количество больше нуля.');
     if (!P.length) return err('Выберите хотя бы одного участника.');
-    const row = {project_id:PCP, house_id:PCH, scope_id:$('#lS').value, work_date:$('#lD').value || today(), qty, participants:P, foreman_id:$('#lF').value || null, note:$('#lN').value.trim()};
+    const row = {project_id:PCP, house_id:PCH, scope_id:$('#lS').value, work_date:$('#lD').value || today(), qty, rate:(() => { const sid = $('#lS').value; return ed && ed.scope_id === sid && ed.rate != null ? +ed.rate : (+(sc.find(x => x.id === sid) || {}).rate || 0); })(), participants:P, foreman_id:$('#lF').value || null, note:$('#lN').value.trim()};
     $('#lOk').disabled = true;
     const ok = await write(ed ? db.from('work_logs').update(row).eq('id', ed.id) : db.from('work_logs').insert(row));
     if (ok) d.close(); else $('#lOk').disabled = false;
@@ -1665,7 +1678,7 @@ function copyText(t) {
 async function cleanupReports() {
   try {
     const l = await db.storage.from('reports').list(user.id, {limit:100}); if (l.error || !l.data) return;
-    const old = l.data.filter(f => f.created_at && Date.now() - new Date(f.created_at) > 2 * 864e5).map(f => user.id + '/' + f.name);
+    const old = l.data.filter(f => f.created_at && Date.now() - new Date(f.created_at) > 3 * 36e5).map(f => user.id + '/' + f.name);
     if (old.length) await db.storage.from('reports').remove(old);
   } catch (e) {}
 }
@@ -1673,7 +1686,7 @@ async function fileLink(blob, name) {
   const path = user.id + '/' + Date.now() + '_' + name.replace(/[^A-Za-z0-9._-]+/g, '_');
   const up = await db.storage.from('reports').upload(path, blob, {contentType:blob.type || 'application/octet-stream'});
   if (up.error) throw up.error;
-  const sg = await db.storage.from('reports').createSignedUrl(path, 86400, {download:name});
+  const sg = await db.storage.from('reports').createSignedUrl(path, 7200, {download:name});
   if (sg.error) throw sg.error;
   cleanupReports();
   return sg.data.signedUrl;
@@ -1711,7 +1724,7 @@ function deliverXlsx(wb, name, title) {
 
 function fileDialog({url, name, title, text}) {
   const d = $('#dlg'), enc = encodeURIComponent, body = text + '\n' + url;
-  d.innerHTML = `<h2>Отчёт готов</h2><p class="tag" style="margin:0 0 12px">${esc(name)} · ссылка действует 24 часа</p>
+  d.innerHTML = `<h2>Отчёт готов</h2><p class="tag" style="margin:0 0 12px">${esc(name)} · ссылка действует 2 часа</p>
   <div class="shr"><button class="p" id="fDl">Скачать файл</button><button id="fMax">Отправить в MAX</button><button id="fTg">Отправить в Telegram</button>
   <button id="fMail">Отправить по электронной почте</button><button id="fNat">Другие приложения…</button><button id="fCp">Скопировать ссылку</button></div>
   <div class="foot"><button id="fX">Закрыть</button></div>`;
@@ -1842,6 +1855,10 @@ function opDialog(ed) {
     if (kind === 'move' && (from === to || !to)) return err('Выберите два разных проекта.');
     const k = factor(), qtyU = r4(qty * k), priceU = kind === 'buy' ? Math.round(price / k * 1e8) / 1e8 : 0;
     const base = {item_id, qty:qtyU, date:$('#oD').value || today(), note:$('#oN').value.trim()};
+    if (!ed && (kind === 'use' || kind === 'move')) {
+      const bal = S.entries.filter(x => x.project_id === from && x.item_id === item_id).reduce((s, x) => s + (isIn(x.kind) ? +x.qty : -x.qty), 0);
+      if (qtyU > bal + 1e-9 && !confirm('На проекте остаток ' + fmt(bal) + ' ' + itemOf().unit + ', а вы списываете ' + fmt(qtyU) + '. Остаток станет отрицательным. Продолжить?')) return;
+    }
     $('#oOk').disabled = true;
     let supplier_id = null;
     if (kind === 'buy') { const sv = $('#oSup').value;
@@ -1991,6 +2008,10 @@ async function viewClick(e) {
   if (D.del) {
     if (armed !== D.del) { armed = D.del; return render(); }
     const [tbl, id] = D.del.split(':'); armed = '';
+    if (tbl === 'houses') { const n = S.scope.filter(s => s.house_id === id).length + S.logs.filter(l => l.house_id === id).length;
+      if (!confirm('Удалить дом «' + hName(id) + '»? Вместе с ним удалятся виды работ и выработка (' + n + ' записей). Это нельзя отменить.')) return render(); }
+    if (tbl === 'projects') { const p = S.projects.find(x => x.id === id), n = S.entries.filter(x => x.project_id === id).length + housesOf(id).length;
+      if (!confirm('Удалить проект «' + (p ? p.name : '') + '»? Вместе с ним удалятся операции и дома (' + n + ' записей). Это нельзя отменить.')) return render(); }
     const en = tbl === 'entries' ? S.entries.find(x => x.id === id) : null;
     if (en && en.link_id) return write(db.from('entries').delete().eq('link_id', en.link_id));
     return write(db.from(tbl).delete().eq('id', id));
