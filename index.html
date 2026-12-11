@@ -275,7 +275,19 @@ const IC = {
   theme:'<circle cx="12" cy="12" r="9"/><path class="f" d="M12 3a9 9 0 0 1 0 18z"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
-const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики'],['staff','Сотрудники'],['att','Табель'],['pay','Выплаты'],['piece','Сделка'],['calendar','Календарь'],['wiki','Справка']];
+const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики'],['staff','Сотрудники'],['att','Табель'],['pay','Выплаты'],['piece','Сделка'],['calendar','Календарь'],['team','Команда'],['wiki','Справка']];
+IC.team = IC.staff;
+
+// ---------- Организация, роли и права ----------
+let ACC = null, T = {members:[], roles:[], perms:[], invites:[], err:''};
+const SEC_LABELS = {stock:'Остатки', log:'Журнал операций', items:'Позиции', projects:'Проекты и дома', suppliers:'Поставщики', staff:'Сотрудники', att:'Табель', pay:'Выплаты', piece:'Сделка и выработка', calendar:'Календарь', export:'Выгрузка в Excel', reports:'Отчёты монтажников'};
+const SEC_ORDER = ['stock','log','items','projects','suppliers','staff','att','pay','piece','calendar','export','reports'];
+const TAB_SEC = {stock:'stock', log:'log', items:'items', projects:'projects', suppliers:'suppliers', staff:'staff', att:'att', pay:'pay', piece:'piece', calendar:'calendar'};
+const can = (sec, act = 'view') => !!ACC && (ACC.is_owner || !!(ACC.permissions && ACC.permissions[sec] && ACC.permissions[sec][act]));
+const visTabs = () => TABS.filter(([k]) => k === 'wiki' || (k === 'team' ? !!(ACC && ACC.is_owner) : can(TAB_SEC[k])));
+const JOIN_KEY = 'stroyuchet_join';
+const joinToken = () => { try { return localStorage.getItem(JOIN_KEY) || ''; } catch (e) { return ''; } };
+const clearJoin = () => { try { localStorage.removeItem(JOIN_KEY); } catch (e) {} };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = n => (+n || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2});
@@ -307,23 +319,23 @@ function renderSetup() {
 }
 
 function renderAuth(msg = '') {
-  const up = mode === 'up';
+  const up = mode === 'up', joining = !!joinToken();
   $('#root').innerHTML = `<div class="auth"><div class="l"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#d9440f"/><rect x="96.0" y="120.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="264.0" y="120.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="96.0" y="216.0" width="68.0" height="80" rx="14" fill="#fff"/><rect x="180.0" y="216.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="348.0" y="216.0" width="68.0" height="80" rx="14" fill="#fff"/><rect x="96.0" y="312.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="264.0" y="312.0" width="152.0" height="80" rx="14" fill="#0f1720"/><path d="M306.0 350.0L330.0 374.0L374.0 330.0" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>Стройучёт</div>
   <h2>Закупки и остатки по объектам</h2><p>Данные хранятся в вашем аккаунте и обновляются на всех устройствах сразу.</p></div>
-  <div class="r"><div class="box"><h1>${up ? 'Регистрация' : 'Вход'}</h1>
-  ${up ? '<label for="org">Название организации</label><input id="org" autocomplete="organization" placeholder="Например, ООО «СтройМастер»">' : ''}
+  <div class="r"><div class="box"><h1>${up ? 'Регистрация' : 'Вход'}</h1>${joining ? '<p class="tag">Вас пригласили в организацию. Зарегистрируйтесь или войдите: доступ откроется автоматически.</p>' : ''}
+  ${up && !joining ? '<label for="org">Название организации</label><input id="org" autocomplete="organization" placeholder="Например, ООО «СтройМастер»">' : ''}
   <label for="em">Почта</label><input id="em" type="email" autocomplete="email">
   <label for="pw">Пароль</label><input id="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" placeholder="${up ? 'Минимум 6 символов' : ''}">
   <p class="err" id="ae">${esc(msg)}</p>
   <button class="p" id="go">${up ? 'Создать аккаунт' : 'Войти'}</button>
   <div class="sw"><button class="g" id="sw">${up ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться'}</button></div></div></div></div>`;
   const submit = async () => {
-    const email = $('#em').value.trim(), password = $('#pw').value, org = up ? $('#org').value.trim() : '';
-    if (up && !org) return renderAuthKeep('Укажите название организации.');
+    const email = $('#em').value.trim(), password = $('#pw').value, org = up && $('#org') ? $('#org').value.trim() : '';
+    if (up && !joining && !org) return renderAuthKeep('Укажите название организации.');
     if (!email || !password) return renderAuthKeep('Введите почту и пароль.');
     $('#go').disabled = true;
     if (up) {
-      const {data, error} = await db.auth.signUp({email, password, options:{data:{org_name:org}}});
+      const {data, error} = await db.auth.signUp({email, password, options:{data: joining ? {join:true} : {org_name:org}}});
       if (error) return renderAuthKeep(error.message);
       if (!data.session) { mode = 'in'; return renderAuth('Мы отправили письмо. Подтвердите почту и войдите.'); }
     } else {
@@ -345,6 +357,7 @@ async function fetchAll(table, orders) {
   const out = [], step = 1000;
   for (let from = 0; ; from += step) {
     let q = db.from(table).select('*').range(from, from + step - 1);
+    if (ACC) q = q.eq('org_id', ACC.org_id);
     [...orders, ['id', true]].forEach(([c, asc]) => q = q.order(c, {ascending: asc}));
     const {data, error} = await q;
     if (error) return {data: null, error};
@@ -395,8 +408,37 @@ function subscribe() {
     .subscribe(st => { live = st === 'SUBSCRIBED'; const d = $('#dot'); if (d) d.className = 'dot' + (live ? ' on' : ''); });
 }
 
-async function start() { renderShell(); await load(); subscribe(); startReminders(); cleanupReports(); }
-function stop() { if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
+async function start() {
+  $('#root').innerHTML = '<div class="setup"><p>Загрузка…</p></div>';
+  await acceptPendingJoin();
+  if (!(await loadAccess())) return;
+  if (!ACC) return renderNoOrg();
+  renderShell(); await load(); subscribe(); startReminders(); cleanupReports();
+}
+async function loadAccess() {
+  const r = await db.rpc('my_access');
+  if (r.error) {
+    $('#root').innerHTML = `<div class="setup"><h1>Не удалось загрузить доступ</h1><p>${esc(r.error.message)}</p><p><button class="p" id="rtry">Повторить</button> <button id="rout">Выйти</button></p></div>`;
+    $('#rtry').onclick = () => start(); $('#rout').onclick = () => db.auth.signOut();
+    return false;
+  }
+  const list = Array.isArray(r.data) ? r.data : [];
+  ACC = list.length ? list[0] : null;
+  return true;
+}
+async function acceptPendingJoin() {
+  const tok = joinToken(); if (!tok) return;
+  clearJoin();
+  const cur = await db.rpc('my_access');
+  if (!cur.error && Array.isArray(cur.data) && cur.data.length) return toast('Вы уже состоите в организации. Чтобы принять приглашение, зарегистрируйтесь по ссылке под другой почтой.');
+  const r = await db.rpc('accept_invitation', {_token: tok});
+  toast(r.error ? 'Приглашение недействительно или устарело. Попросите руководителя прислать новое.' : 'Вы подключены к организации.');
+}
+function renderNoOrg() {
+  $('#root').innerHTML = `<div class="setup"><h1>Нет доступа к организации</h1><p>Ваш аккаунт пока не подключён ни к одной организации. Откройте ссылку-приглашение от руководителя или зарегистрируйте свою организацию под другой почтой.</p><p><button class="p" id="noOut">Выйти</button></p></div>`;
+  $('#noOut').onclick = () => db.auth.signOut();
+}
+function stop() { ACC = null; T = {members:[], roles:[], perms:[], invites:[], err:''}; if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
   S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
 async function write(p) {
@@ -418,12 +460,12 @@ function renderShell() {
   $('#thm').onclick = cycleTheme; applyTheme();
   if (MX) $('#out').style.display = 'none';
   $('#proj').onchange = e => { cur = e.target.value; render(); };
-  $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; armed = ''; render(); } };
-  $('#view').onclick = viewClick; $('#view').onchange = filt; $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
+  $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; armed = ''; render(); if (tab === 'team') loadTeam(); } };
+  $('#view').onclick = e => tab === 'team' ? teamClick(e) : viewClick(e); $('#view').onchange = e => tab === 'team' ? teamChange(e) : filt(e); $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
   $('#orgBtn').onclick = orgDialog; paintOrg();
 }
 
-const VIEWS = {stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki};
+const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki};
 
 function render() {
   if (!$('#view')) return;
@@ -433,9 +475,14 @@ function render() {
   $('#proj').value = cur;
   $('#catList').innerHTML = cats().map(c => `<option value="${esc(c)}">`).join('');
   const nd = calDue();
-  $('#nav').innerHTML = TABS.map(([k, t]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(k)}${t}${k === 'calendar' && nd ? `<b class="nb">${nd}</b>` : ''}</button>`).join('');
-  $('#ttl').textContent = TABS.find(t => t[0] === tab)[1];
-  const ab = $('#addOp'); if (ab) ab.innerHTML = ic('plus') + ({pay:'Выплата', staff:'Сотрудник', piece:'Выработка', att:'По графику'}[tab] || 'Операция');
+  const vt = visTabs(); if (!vt.some(t => t[0] === tab)) tab = vt.length ? vt[0][0] : 'wiki';
+  $('#nav').innerHTML = vt.map(([k, t]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(k)}${t}${k === 'calendar' && nd ? `<b class="nb">${nd}</b>` : ''}</button>`).join('');
+  $('#ttl').textContent = vt.find(t => t[0] === tab)[1];
+  const ab = $('#addOp'); if (ab) {
+    ab.innerHTML = ic('plus') + ({pay:'Выплата', staff:'Сотрудник', piece:'Выработка', att:'По графику'}[tab] || 'Операция');
+    const okAdd = tab === 'pay' ? can('pay', 'create') : tab === 'staff' ? can('staff', 'create') : tab === 'piece' ? can('piece', 'create') : tab === 'att' ? can('att', 'create') : (tab === 'team' || tab === 'wiki') ? false : can('log', 'create');
+    ab.style.display = okAdd ? '' : 'none';
+  }
   $('#view').innerHTML = VIEWS[tab]();
   labelCells();
   Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id);
@@ -1141,7 +1188,7 @@ function vWiki() {
 // =====================================================================
 //  ДОБАВЛЕНО: ОРГАНИЗАЦИЯ, СОТРУДНИКИ, ГРАФИК РАБОТЫ И ВЫПЛАТЫ
 // =====================================================================
-const orgName = () => (user && user.user_metadata && user.user_metadata.org_name) || '';
+const orgName = () => (ACC && ACC.org_name) || (user && user.user_metadata && user.user_metadata.org_name) || '';
 function paintOrg() {
   const o = orgName(), b = $('#orgBtn'), m = $('#orgm');
   if (b) { b.className = 'orgbox' + (o ? '' : ' empty'); b.innerHTML = `<small>Организация</small><b>${o ? esc(o) : 'Указать название'}</b>`; }
@@ -1149,10 +1196,12 @@ function paintOrg() {
   document.title = o ? o + ' · Стройучёт' : 'Стройучёт';
 }
 function orgDialog() {
+  if (!ACC || !ACC.is_owner) return toast('Название организации меняет руководитель.');
   formDialog('Название организации', [{k:'org', l:'Название', h:'Оно показывается в рабочей области под названием сервиса.'}], {org:orgName()}, async v => {
-    const r = await db.auth.updateUser({data:{org_name:v.org.trim()}});
+    const n = v.org.trim(); if (!n) return 'Укажите название.';
+    const r = await db.from('organizations').update({name:n}).eq('id', ACC.org_id);
     if (r.error) return r.error.message;
-    user = r.data.user; paintOrg();
+    ACC.org_name = n; paintOrg();
   });
 }
 
@@ -1633,6 +1682,7 @@ function payDialog(ed, preset) {
 }
 
 function exportPayXlsx() {
+  if (!can('export')) return toast('Нет права на выгрузку в Excel.');
   if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
   const list = pays();
   const rows = list.map(x => ({'Период с':x.date_from, 'по':x.date_to, 'Сотрудник':empName(x.employee_id), 'Вид':PK[x.kind], 'Проект':x.project_id ? pname(x.project_id) : '',
@@ -1883,6 +1933,7 @@ function autoCols(ws) {
 }
 
 function exportXlsx() {
+  if (!can('export')) return toast('Нет права на выгрузку в Excel.');
   if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
   const list = ops(), P = S.projects.filter(p => cur === 'all' || p.id === cur);
 
@@ -2070,13 +2121,136 @@ function labelCells() {
 // ---------- Мини-приложение MAX ----------
 const MX = window.WebApp && window.WebApp.initData ? window.WebApp : null;
 function maxSetup() { if (MX) { try { MX.ready(); } catch (e) {} } }
+let MAXERR = '';
 async function maxLogin() {
   try {
-    const {data, error} = await db.functions.invoke('max-auth', {body:{initData:MX.initData}});
-    if (error || !data || !data.token_hash) return false;
+    const {data, error} = await db.functions.invoke('max-auth', {body:{initData:MX.initData, invite:joinToken()}});
+    if (error || !data || !data.token_hash) {
+      let code = ''; try { code = (await error.context.json()).error || ''; } catch (e) {}
+      MAXERR = code === 'invite_invalid' ? 'Приглашение недействительно или устарело. Попросите руководителя прислать новое.'
+        : code === 'no_access' ? 'У вас пока нет доступа. Попросите руководителя прислать приглашение.' : '';
+      if (code === 'invite_invalid') clearJoin();
+      return false;
+    }
+    clearJoin();
     const r = await db.auth.verifyOtp({token_hash:data.token_hash, type:'magiclink'});
     return !r.error;
   } catch (e) { return false; }
+}
+
+// ---------- Команда и роли (только руководитель) ----------
+const ACTS = [['view','Смотреть'], ['create','Добавлять'], ['edit','Менять'], ['delete','Удалять']];
+async function loadTeam() {
+  if (!ACC || !ACC.is_owner) return;
+  const [m, r, pr, inv] = await Promise.all([
+    db.from('members').select('id,user_id,role_id,display_name,status,employee_id,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:true}),
+    db.from('roles').select('id,name,is_owner,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:true}),
+    db.from('role_permissions').select('role_id,section,can_view,can_create,can_edit,can_delete'),
+    db.from('invitations').select('id,member_id,expires_at,used_at,revoked_at,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:false})
+  ]);
+  const bad = m.error || r.error || pr.error || inv.error;
+  T = {members:m.data || [], roles:r.data || [], perms:pr.data || [], invites:inv.data || [], err: bad ? bad.message : ''};
+  if (tab === 'team') render();
+}
+const permOf = (rid, sec, act) => { const x = T.perms.find(p => p.role_id === rid && p.section === sec); return !!(x && x['can_' + act]); };
+const inviteOf = mid => T.invites.find(i => i.member_id === mid && !i.used_at && !i.revoked_at && new Date(i.expires_at) > new Date());
+const inviteLink = tok => location.origin + location.pathname + '#join=' + tok;
+function vTeam() {
+  if (!ACC || !ACC.is_owner) return '<div class="card empty">Раздел доступен руководителю.</div>';
+  if (T.err) return `<div class="card empty">Не удалось загрузить: ${esc(T.err)}</div>`;
+  const stat = m => m.status === 'disabled' ? 'отключён' : m.user_id ? 'в сервисе' : (inviteOf(m.id) ? 'ждёт принятия ссылки' : 'ссылка не выдана или истекла');
+  const members = `<div class="add"><button class="p" data-tm="addMember">Добавить сотрудника</button></div>` +
+    `<div class="card"><table><thead><tr><th>Сотрудник</th><th>Роль</th><th>Статус</th><th></th></tr></thead><tbody>` +
+    T.members.map(m => { const own = m.user_id === user.id;
+      return `<tr><td>${esc(m.display_name || '—')}${own ? '<div class="tag">это вы</div>' : ''}</td>
+      <td><select data-tmrole="${m.id}" ${own ? 'disabled' : ''}>${T.roles.map(r => `<option value="${r.id}" ${r.id === m.role_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></td>
+      <td>${stat(m)}</td>
+      <td style="white-space:nowrap">${!m.user_id ? `<button class="g" data-tm="invite:${m.id}">${inviteOf(m.id) ? 'Новая ссылка' : 'Ссылка-приглашение'}</button>` : ''}
+      ${!own && m.user_id ? `<button class="g" data-tm="toggle:${m.id}">${m.status === 'disabled' ? 'Включить' : 'Отключить'}</button>` : ''}
+      ${!own ? `<button class="x" data-tm="del:${m.id}">Удалить</button>` : ''}</td></tr>`; }).join('') + `</tbody></table></div>`;
+  const roles = T.roles.map(r => r.is_owner
+    ? `<div class="card" style="padding:14px"><b>${esc(r.name)}</b><div class="tag">Полный доступ ко всем разделам и управление командой. Эту роль изменить нельзя.</div></div>`
+    : `<div class="card"><div style="display:flex;gap:8px;align-items:center;padding:12px 14px;flex-wrap:wrap"><b style="margin-right:auto">${esc(r.name)}</b><button class="g" data-tm="rename:${r.id}">Переименовать</button><button class="x" data-tm="delrole:${r.id}">Удалить роль</button></div>
+      <table><thead><tr><th>Раздел</th>${ACTS.map(a => `<th>${a[1]}</th>`).join('')}</tr></thead><tbody>` +
+      SEC_ORDER.map(sc => `<tr><td>${SEC_LABELS[sc]}</td>${ACTS.map(a => `<td><input type="checkbox" data-tmp="${r.id}:${sc}:${a[0]}" ${permOf(r.id, sc, a[0]) ? 'checked' : ''} ${sc === 'export' && a[0] !== 'view' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('') +
+      `</tbody></table></div>`).join('');
+  return members + `<h3 style="margin:24px 0 8px">Роли и права</h3><div class="add"><button class="p" data-tm="addRole">Новая роль</button></div>` + roles +
+    `<p class="tag">Раздел, на который у роли нет права «Смотреть», сотруднику не показывается. Права проверяются и на сервере, поэтому обойти их из браузера нельзя. «Выгрузка в Excel» управляется одной галочкой «Смотреть».</p>`;
+}
+async function teamClick(e) {
+  const b = e.target.closest('[data-tm]'); if (!b) return;
+  const [act, id] = b.dataset.tm.split(':');
+  if (act === 'addMember') return memberDialog();
+  if (act === 'invite') return showInvite(id);
+  if (act === 'toggle') {
+    const m = T.members.find(x => x.id === id); if (!m) return;
+    const r = await db.from('members').update({status: m.status === 'disabled' ? 'active' : 'disabled'}).eq('id', id);
+    if (r.error) toast(r.error.message);
+    return loadTeam();
+  }
+  if (act === 'del') {
+    if (!confirm('Удалить сотрудника из организации? Доступ будет закрыт сразу.')) return;
+    const r = await db.from('members').delete().eq('id', id);
+    if (r.error) toast(r.error.message);
+    return loadTeam();
+  }
+  if (act === 'addRole') return formDialog('Новая роль', [{k:'name', l:'Название роли', h:'Например: «Бригадир». Права отметьте в таблице после создания.'}], {name:''}, async v => {
+    const n = v.name.trim(); if (!n) return 'Укажите название.';
+    const r = await db.from('roles').insert({org_id: ACC.org_id, name: n});
+    if (r.error) return r.error.code === '23505' ? 'Роль с таким названием уже есть.' : r.error.message;
+    await loadTeam();
+  });
+  if (act === 'rename') return formDialog('Название роли', [{k:'name', l:'Название'}], {name:(T.roles.find(r => r.id === id) || {}).name || ''}, async v => {
+    const n = v.name.trim(); if (!n) return 'Укажите название.';
+    const r = await db.from('roles').update({name: n}).eq('id', id);
+    if (r.error) return r.error.code === '23505' ? 'Роль с таким названием уже есть.' : r.error.message;
+    await loadTeam();
+  });
+  if (act === 'delrole') {
+    if (!confirm('Удалить роль?')) return;
+    const r = await db.from('roles').delete().eq('id', id);
+    if (r.error) toast(r.error.code === '23503' ? 'Роль назначена сотрудникам: сначала смените им роль.' : r.error.message);
+    return loadTeam();
+  }
+}
+function teamChange(e) {
+  const t = e.target;
+  if (t.dataset.tmrole) return changeRole(t.dataset.tmrole, t.value);
+  if (t.dataset.tmp) { const [rid, sc, act] = t.dataset.tmp.split(':'); return setPerm(rid, sc, act, t.checked); }
+}
+async function changeRole(mid, rid) {
+  const r = await db.from('members').update({role_id: rid}).eq('id', mid);
+  if (r.error) toast(r.error.message);
+  await loadTeam();
+}
+async function setPerm(rid, sc, act, val) {
+  const c = {view: permOf(rid, sc, 'view'), create: permOf(rid, sc, 'create'), edit: permOf(rid, sc, 'edit'), delete: permOf(rid, sc, 'delete')};
+  c[act] = val;
+  if (val && act !== 'view') c.view = true;
+  if (!val && act === 'view') { c.create = false; c.edit = false; c.delete = false; }
+  const r = await db.from('role_permissions').upsert({role_id: rid, section: sc, can_view: c.view, can_create: c.create, can_edit: c.edit, can_delete: c.delete}, {onConflict: 'role_id,section'});
+  if (r.error) toast(r.error.message);
+  await loadTeam();
+}
+function memberDialog() {
+  const first = T.roles.find(r => !r.is_owner) || T.roles[0];
+  formDialog('Новый сотрудник', [{k:'name', l:'Имя и фамилия'}, {k:'role', l:'Роль', o: T.roles.map(r => [r.id, r.name])}], {name:'', role: first ? first.id : ''}, async v => {
+    const n = v.name.trim(); if (!n) return 'Укажите имя.';
+    const ins = await db.from('members').insert({org_id: ACC.org_id, role_id: v.role, display_name: n}).select('id').single();
+    if (ins.error) return ins.error.message;
+    await loadTeam(); setTimeout(() => showInvite(ins.data.id), 0);
+  });
+}
+async function showInvite(mid) {
+  const r = await db.rpc('create_invitation', {_member_id: mid, _days: 7});
+  if (r.error) return toast(r.error.message);
+  const link = inviteLink(r.data), m = T.members.find(x => x.id === mid) || {}, d = $('#dlg');
+  d.innerHTML = `<h2>Ссылка-приглашение</h2><p class="tag" style="margin:0 0 10px">${esc(m.display_name || '')}: одноразовая ссылка, действует 7 дней. Она показывается только сейчас, потом можно выпустить новую.</p>
+  <input id="invl" readonly value="${esc(link)}" style="width:100%"><div class="foot"><button id="invx">Закрыть</button><button class="p" id="invc">Скопировать ссылку</button></div>`;
+  $('#invx').onclick = () => d.close();
+  $('#invc').onclick = () => copyText(link);
+  d.showModal(); $('#invl').select();
+  loadTeam();
 }
 
 // ---------- Запуск ----------
@@ -2087,14 +2261,22 @@ function setUser(session) {
   if (user) setTimeout(start, 0); else { stop(); renderAuth(); }
 }
 
+function captureJoin() {
+  const m = /[#&]join=([0-9a-f]{20,80})/i.exec(location.hash || '');
+  if (!m) return;
+  try { localStorage.setItem(JOIN_KEY, m[1]); } catch (e) {}
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+
 (async function init() {
-  maxSetup(); applyTheme();
+  captureJoin(); maxSetup(); applyTheme();
   if (SUPABASE_URL.startsWith('YOUR') || SUPABASE_KEY.startsWith('YOUR')) return renderSetup();
   db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   db.auth.onAuthStateChange((_e, s) => setUser(s));
   const {data} = await db.auth.getSession();
   if (!data.session && MX && await maxLogin()) return;
   setUser(data.session);
+  if (!data.session && MAXERR) renderAuth(MAXERR);
 })();
 </script>
 </body>
