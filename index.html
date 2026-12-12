@@ -286,6 +286,11 @@ button,.side,.side *{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 .pm input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0}
 .rlf{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 12px;border-top:1px solid var(--line);background:var(--surf)}
 .rlf .tag{margin:0;flex:1 1 auto}
+
+.attg .ah.hol{color:#c0392b;font-weight:700}
+.ac-w.hol{background:rgba(214,69,65,.14);border-radius:7px}
+.pm .scsel{display:block;width:auto;min-height:0;margin-top:3px;padding:2px 6px;font-size:13px}
+@media (max-width:760px){.pm .scsel{font-size:16px}}
 </style>
 </head>
 <body>
@@ -513,6 +518,18 @@ function renderShell() {
 
 const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki};
 
+function applyRo() {            // кнопки без права скрываем (на сервере право всё равно проверяется)
+  const sec = tab === 'stock' ? 'log' : TAB_SEC[tab], v = $('#view');
+  if (!v || !ACC || ACC.is_owner) return;
+  const hide = (sel, ok) => { if (!ok) v.querySelectorAll(sel).forEach(e => { e.hidden = true; e.style.display = 'none'; }); };
+  if (sec) {
+    hide('[data-edit]', can(sec, 'edit'));
+    hide('[data-del]', can(sec, 'delete'));
+    hide('[data-act^="add"],[data-act="payBonus"],[data-act="attFill"]', can(sec, 'create'));
+  }
+  hide('[data-act="export"],[data-act="share"],[data-act="payXlsx"],[data-act="payShare"]', can('export'));
+  if (tab === 'piece' && !can('projects', 'edit')) { const cs = v.querySelector('#pcs'); if (cs) cs.disabled = true; }   // статус дома у заказчика меняет только тот, у кого есть право на проекты
+}
 function render() {
   if (!$('#view')) return;
   const keep = {}, act = document.activeElement && document.activeElement.id;
@@ -540,6 +557,7 @@ function render() {
   // фокус возвращаем только в текстовые поля (поиск и т.п.). На выпадающие списки и поля дат — нет:
   // на iPhone программный focus() внутри касания открывает список заново сразу после выбора пункта
   if (act) { const el = document.getElementById(act); if (el && el.closest('#view') && el.tagName === 'INPUT' && ['', 'text', 'search', 'number', 'tel', 'email', 'url'].includes(el.type)) { el.focus(); try { if (caret) el.setSelectionRange(caret[0], caret[1]); } catch (e) {} } }
+  applyRo();
 }
 
 const delBtn = (k, label = 'Удалить') => `<button class="x" data-del="${k}">${armed === k ? 'Точно?' : label}</button>`;
@@ -1271,11 +1289,27 @@ function daysText(arr) {
   push(); return out.join(', ');
 }
 const shiftText = e => daysText(e.schedule) + (e.shift_start ? ', ' + e.shift_start + (e.shift_end ? '–' + e.shift_end : '') : '');
+// Нерабочие праздничные дни и перенесённые выходные (производственный календарь РФ).
+// 2026: постановление Правительства РФ от 24.09.2025 № 1466; 2027: от 17.09.2026 № 1187. Обычные субботы и воскресенья сюда не входят.
+const HOLIDAYS = {
+  '2026-01-01':'Новый год', '2026-01-02':'Новогодние каникулы', '2026-01-03':'Новогодние каникулы', '2026-01-04':'Новогодние каникулы', '2026-01-05':'Новогодние каникулы',
+  '2026-01-06':'Новогодние каникулы', '2026-01-07':'Рождество Христово', '2026-01-08':'Новогодние каникулы', '2026-01-09':'Перенесённый выходной (с 3 января)',
+  '2026-02-23':'День защитника Отечества', '2026-03-08':'Международный женский день', '2026-03-09':'Перенесённый выходной (с 8 марта)',
+  '2026-05-01':'Праздник Весны и Труда', '2026-05-09':'День Победы', '2026-05-11':'Перенесённый выходной (с 9 мая)', '2026-06-12':'День России',
+  '2026-11-04':'День народного единства', '2026-12-31':'Перенесённый выходной (с 4 января)',
+  '2027-01-01':'Новый год', '2027-01-02':'Новогодние каникулы', '2027-01-03':'Новогодние каникулы', '2027-01-04':'Новогодние каникулы', '2027-01-05':'Новогодние каникулы',
+  '2027-01-06':'Новогодние каникулы', '2027-01-07':'Рождество Христово', '2027-01-08':'Новогодние каникулы',
+  '2027-02-22':'Перенесённый выходной (с 20 февраля)', '2027-02-23':'День защитника Отечества', '2027-03-08':'Международный женский день',
+  '2027-05-01':'Праздник Весны и Труда', '2027-05-03':'Перенесённый выходной (с 1 мая)', '2027-05-09':'День Победы', '2027-05-10':'Перенесённый выходной (с 9 мая)',
+  '2027-06-12':'День России', '2027-06-14':'Перенесённый выходной (с 12 июня)', '2027-11-04':'День народного единства', '2027-11-05':'Перенесённый выходной (со 2 января)',
+  '2027-12-31':'Перенесённый выходной (с 3 января)'
+};
+const isHoliday = iso => !!HOLIDAYS[iso];
 function countDays(from, to, wds) {
   if (!from || !to || to < from) return 0;
   const a = new Date(from + 'T00:00'), b = new Date(to + 'T00:00'); let n = 0;
   if ((b - a) / 864e5 > 400) return 0;
-  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (wds.includes((d.getDay() + 6) % 7 + 1)) n++;
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (wds.includes((d.getDay() + 6) % 7 + 1) && !isHoliday(d.toLocaleDateString('sv-SE'))) n++;
   return n;
 }
 const payroll = pid => S.payouts.filter(x => x.project_id === pid).reduce((s, x) => s + (+x.amount || 0), 0);
@@ -1448,10 +1482,10 @@ function vAtt() {
       return hs.length ? `<optgroup label="${esc(p.name)}">${hs.map(h => `<option value="h:${h.id}" ${ATTP === 'h:' + h.id ? 'selected' : ''}>${esc(h.address)}</option>`).join('')}</optgroup>`
         : `<option value="p:${p.id}" ${ATTP === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)} (без дома)</option>`; }).join('')}</select>
     <button class="p" data-act="attFill">Отметить по графику до сегодня</button></div>
-    <p class="tag">Нажимайте на клетку: ✓ вышел → пусто → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П. Чтобы выходы шли в премию дома, выберите дом в списке над сеткой.</p>`;
+    <p class="tag">Нажимайте на клетку: ✓ вышел → пусто → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П. Красным отмечены праздничные нерабочие дни (производственный календарь РФ): по графику они не считаются рабочими, но если сотрудник вышел, отметьте ✓. Чтобы выходы шли в премию дома, выберите дом в списке над сеткой.</p>`;
   if (!emps.length) return head + '<div class="card empty">Добавьте сотрудников в разделе «Сотрудники».</div>';
   let g = `<div class="attg" style="grid-template-columns:150px repeat(${nd},30px) 64px 64px"><div class="ah">Сотрудник</div>`;
-  for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); g += `<div class="ah${iso === today() ? ' tdy' : ''}">${d}<small>${WD[wdOf(iso) - 1]}</small></div>`; }
+  for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); g += `<div class="ah${iso === today() ? ' tdy' : ''}${isHoliday(iso) ? ' hol' : ''}" ${isHoliday(iso) ? `title="${esc(HOLIDAYS[iso])}"` : ''}>${d}<small>${WD[wdOf(iso) - 1]}</small></div>`; }
   g += '<div class="ah">Выходов</div><div class="ah">Пропуски</div>';
   emps.forEach(e => {
     const sch = (e.schedule || []).map(Number); let w = 0, a = 0;
@@ -1459,8 +1493,8 @@ function vAtt() {
     for (let d = 1; d <= nd; d++) {
       const iso = isoOf(y, m, d), r = attOf(e.id, iso);
       if (r && isDayPaid(r.status)) w++; else if (r) a++;
-      const tip = r ? ATT[r.status][1] + (r.house_id ? ' · ' + hName(r.house_id) : r.project_id ? ' · ' + pname(r.project_id) : '') : (sch.includes(wdOf(iso)) ? 'Рабочий день по графику' : 'Выходной по графику');
-      g += `<div class="ac-w${sch.includes(wdOf(iso)) ? '' : ' off'}"><button class="ac ${r ? r.status : ''}" data-att="${e.id}|${iso}" title="${esc(tip)}">${r ? ATT[r.status][0] : ''}</button></div>`;
+      const tip = r ? ATT[r.status][1] + (r.house_id ? ' · ' + hName(r.house_id) : r.project_id ? ' · ' + pname(r.project_id) : '') : (isHoliday(iso) ? 'Праздничный день: ' + HOLIDAYS[iso] : sch.includes(wdOf(iso)) ? 'Рабочий день по графику' : 'Выходной по графику');
+      g += `<div class="ac-w${isHoliday(iso) ? ' hol off' : sch.includes(wdOf(iso)) ? '' : ' off'}"><button class="ac ${r ? r.status : ''}" data-att="${e.id}|${iso}" title="${esc(tip)}">${r ? ATT[r.status][0] : ''}</button></div>`;
     }
     g += `<div class="at">${w}</div><div class="at">${a}</div>`;
   });
@@ -1490,7 +1524,7 @@ async function attToggle(key) {
 async function attFill() {
   const {y, m} = ATTM, td = today(), rows = [], nd = new Date(y, m + 1, 0).getDate();
   S.employees.filter(e => e.active).forEach(e => { const sch = (e.schedule || []).map(Number), T = attTarget(e);
-    for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); if (iso > td) break; if (!sch.includes(wdOf(iso)) || attOf(e.id, iso)) continue;
+    for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); if (iso > td) break; if (!sch.includes(wdOf(iso)) || isHoliday(iso) || attOf(e.id, iso)) continue;
       rows.push({employee_id:e.id, project_id:T.project_id, house_id:T.house_id, work_date:iso, status:'worked', rate:+e.day_rate || 0}); } });
   if (!rows.length) return toast('Все рабочие дни по графику уже отмечены.');
   if (await write(db.from('attendance').insert(rows))) toast('Отмечено выходов: ' + rows.length);
@@ -1612,7 +1646,7 @@ function datesIn(from, to, wds) {
   const out = []; if (!from || !to || to < from) return out;
   const a = new Date(from + 'T00:00'), b = new Date(to + 'T00:00');
   if ((b - a) / 864e5 > 62) return null;
-  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) if (wds.includes((d.getDay() + 6) % 7 + 1)) out.push(d.toLocaleDateString('sv-SE'));
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) { const iso = d.toLocaleDateString('sv-SE'); if (wds.includes((d.getDay() + 6) % 7 + 1) && !isHoliday(iso)) out.push(iso); }
   return out;
 }
 const monthBounds = iso => { const [y, m] = iso.split('-').map(Number), p = n => String(n).padStart(2, '0');
@@ -2239,13 +2273,15 @@ async function loadTeam() {
   const [m, r, pr, inv] = await Promise.all([
     db.from('members').select('id,user_id,role_id,display_name,status,employee_id,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:true}),
     db.from('roles').select('id,name,is_owner,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:true}),
-    db.from('role_permissions').select('role_id,section,can_view,can_create,can_edit,can_delete'),
+    db.from('role_permissions').select('role_id,section,can_view,can_create,can_edit,can_delete,view_scope'),
     db.from('invitations').select('id,member_id,expires_at,used_at,revoked_at,created_at').eq('org_id', ACC.org_id).order('created_at', {ascending:false})
   ]);
   const bad = m.error || r.error || pr.error || inv.error;
   T = {members:m.data || [], roles:r.data || [], perms:pr.data || [], invites:inv.data || [], err: bad ? bad.message : ''};
   if (tab === 'team') render();
 }
+const permScope = (rid, sec) => { const x = T.perms.find(p => p.role_id === rid && p.section === sec); return (x && x.view_scope) || 'all'; };
+const SCOPED = ['pay', 'piece'];     // разделы, где можно ограничить просмотр «только своими» данными
 const permOf = (rid, sec, act) => { const x = T.perms.find(p => p.role_id === rid && p.section === sec); return !!(x && x['can_' + act]); };
 const inviteOf = mid => T.invites.find(i => i.member_id === mid && !i.used_at && !i.revoked_at && new Date(i.expires_at) > new Date());
 const inviteLink = tok => location.origin + location.pathname + '#join=' + tok;
@@ -2256,10 +2292,10 @@ function vTeam() {
   const stat = m => m.status === 'disabled' ? 'отключён' : m.user_id ? 'в сервисе' : (inviteOf(m.id) ? 'ждёт принятия ссылки' : 'ссылка не выдана или истекла');
   const members = `<div class="tmh"><h3>Участники</h3><button class="p" data-tm="addMember">Добавить сотрудника</button></div><div class="tmc">` +
     (T.members.map(m => { const own = m.user_id === user.id;
-      const btns = (!m.user_id ? `<button class="g" data-tm="invite:${m.id}">${inviteOf(m.id) ? 'Новая ссылка' : 'Ссылка-приглашение'}</button>` : '')
+      const btns = (!m.employee_id ? `<button class="g" data-tm="link:${m.id}">Привязать к профилю</button>` : '') + (!m.user_id ? `<button class="g" data-tm="invite:${m.id}">${inviteOf(m.id) ? 'Новая ссылка' : 'Ссылка-приглашение'}</button>` : '')
         + (!own && m.user_id ? `<button class="g" data-tm="toggle:${m.id}">${m.status === 'disabled' ? 'Включить' : 'Отключить'}</button>` : '')
         + (!own ? `<button class="x" data-tm="del:${m.id}">Удалить</button>` : '');
-      return `<div class="tmr"><div class="nm"><b>${esc(m.display_name || '—')}</b><span class="tag">${own ? 'это вы · ' : ''}${stat(m)}</span></div>
+      return `<div class="tmr"><div class="nm"><b>${esc(m.display_name || '—')}</b><span class="tag">${own ? 'это вы · ' : ''}${stat(m)} · ${m.employee_id ? 'профиль: ' + esc(((S.employees || []).find(e => e.id === m.employee_id) || {name:'—'}).name) : 'без профиля сотрудника'}</span></div>
         <select data-tmrole="${m.id}" aria-label="Роль" ${own ? 'disabled' : ''}>${T.roles.map(r => `<option value="${r.id}" ${r.id === m.role_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
         ${btns ? `<div class="ac2">${btns}</div>` : ''}</div>`; }).join('') || '<div class="tmr tag">Пока никого нет.</div>') + `</div>`;
   const chev = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
@@ -2269,7 +2305,7 @@ function vTeam() {
     const nView = SEC_ORDER.filter(sc => permOf(r.id, sc, 'view')).length;
     const head = `<button class="rlh" data-tm="role:${r.id}" aria-expanded="${isOpen}"><b>${esc(r.name)}</b><span class="sub">${nView} из ${SEC_ORDER.length} разделов</span>${chev}</button>`;
     if (!isOpen) return `<div class="rl">${head}</div>`;
-    const rows = SEC_ORDER.map(sc => `<div class="pr"><span>${SEC_LABELS[sc]}</span>${ACTS.map(a => (sc === 'export' && a[0] !== 'view') ? '<span></span>'
+    const rows = SEC_ORDER.map(sc => `<div class="pr"><span>${SEC_LABELS[sc]}${SCOPED.includes(sc) ? `<select class="scsel" data-tmsc="${r.id}:${sc}" aria-label="Чьи данные видит"><option value="all" ${(c[sc] && c[sc].scope) === 'own' ? '' : 'selected'}>видит все</option><option value="own" ${(c[sc] && c[sc].scope) === 'own' ? 'selected' : ''}>только свои</option></select>` : ''}</span>${ACTS.map(a => (sc === 'export' && a[0] !== 'view') ? '<span></span>'
       : `<label><input type="checkbox" data-tmp="${r.id}:${sc}:${a[0]}" ${c[sc] && c[sc][a[0]] ? 'checked' : ''}></label>`).join('')}</div>`).join('');
     return `<div class="rl open">${head}<div class="rlp"><div class="rlt"><button class="g" data-tm="rename:${r.id}">Переименовать</button><button class="x" data-tm="delrole:${r.id}">Удалить роль</button></div>
       <div class="pm"><div class="pr hd"><span>Раздел</span>${ACTS.map(a => `<span>${a[2]}</span>`).join('')}</div>${rows}</div>
@@ -2286,8 +2322,17 @@ async function teamClick(e) {
     if (TM.open === id) return;                                   // открытый список не закрывается случайно
     if (TM.open) return toast('Сначала сохраните или отмените изменения роли «' + roleNm(TM.open) + '».');
     TM = {open: id, draft: {}};
-    SEC_ORDER.forEach(sc => TM.draft[sc] = {view: permOf(id, sc, 'view'), create: permOf(id, sc, 'create'), edit: permOf(id, sc, 'edit'), delete: permOf(id, sc, 'delete')});
+    SEC_ORDER.forEach(sc => TM.draft[sc] = {view: permOf(id, sc, 'view'), create: permOf(id, sc, 'create'), edit: permOf(id, sc, 'edit'), delete: permOf(id, sc, 'delete'), scope: permScope(id, sc)});
     return render();
+  }
+  if (act === 'link') {
+    const free = (S.employees || []).filter(e => !T.members.some(m => m.employee_id === e.id));
+    if (!free.length) return toast('Свободных профилей сотрудников нет: добавьте сотрудника в разделе «Сотрудники».');
+    return formDialog('Привязать к профилю сотрудника', [{k:'emp', l:'Профиль в учёте', o: free.map(e => [e.id, e.name]), h:'По профилю человек видит свои выплаты и объёмы.'}], {emp: free[0].id}, async v => {
+      const r = await db.from('members').update({employee_id: v.emp}).eq('id', id);
+      if (r.error) return r.error.code === '23505' ? 'Этот профиль уже привязан к другому участнику.' : r.error.message;
+      await loadTeam(); load();
+    });
   }
   if (act === 'rcancel') { TM = {open:'', draft:null}; return render(); }
   if (act === 'rsave') return saveRole();
@@ -2327,6 +2372,7 @@ async function teamClick(e) {
 function teamChange(e) {
   const t = e.target;
   if (t.dataset.tmrole) return changeRole(t.dataset.tmrole, t.value);
+  if (t.dataset.tmsc) { const [rid, sc] = t.dataset.tmsc.split(':'); if (TM.draft && TM.open === rid && TM.draft[sc]) TM.draft[sc].scope = t.value; return; }
   if (t.dataset.tmp) { const [rid, sc, act] = t.dataset.tmp.split(':'); return setDraft(rid, sc, act, t.checked); }
 }
 async function changeRole(mid, rid) {
@@ -2344,7 +2390,7 @@ function setDraft(rid, sc, act, val) {     // правки копятся в ч�
 }
 async function saveRole() {
   const rid = TM.open; if (!rid || !TM.draft) return;
-  const rows = SEC_ORDER.map(sc => { const c = TM.draft[sc]; return {role_id: rid, section: sc, can_view: !!c.view, can_create: !!c.create, can_edit: !!c.edit, can_delete: !!c.delete}; });
+  const rows = SEC_ORDER.map(sc => { const c = TM.draft[sc]; return {role_id: rid, section: sc, can_view: !!c.view, can_create: !!c.create, can_edit: !!c.edit, can_delete: !!c.delete, view_scope: SCOPED.includes(sc) && c.scope === 'own' ? 'own' : 'all'}; });
   const r = await db.from('role_permissions').upsert(rows, {onConflict: 'role_id,section'});
   if (r.error) return toast(r.error.message);
   TM = {open:'', draft:null};
@@ -2353,9 +2399,11 @@ async function saveRole() {
 }
 function memberDialog() {
   const first = T.roles.find(r => !r.is_owner) || T.roles[0];
-  formDialog('Новый сотрудник', [{k:'name', l:'Имя и фамилия'}, {k:'role', l:'Роль', o: T.roles.map(r => [r.id, r.name])}], {name:'', role: first ? first.id : ''}, async v => {
+  const free = (S.employees || []).filter(e => !T.members.some(m => m.employee_id === e.id));
+  formDialog('Новый сотрудник', [{k:'name', l:'Имя и фамилия'}, {k:'role', l:'Роль', o: T.roles.map(r => [r.id, r.name])},
+      {k:'emp', l:'Профиль сотрудника в учёте', o: [['', '— не привязывать —'], ...free.map(e => [e.id, e.name])], h:'Нужен, чтобы человек видел свои выплаты и объёмы.'}], {name:'', role: first ? first.id : '', emp:''}, async v => {
     const n = v.name.trim(); if (!n) return 'Укажите имя.';
-    const ins = await db.from('members').insert({org_id: ACC.org_id, role_id: v.role, display_name: n}).select('id').single();
+    const ins = await db.from('members').insert({org_id: ACC.org_id, role_id: v.role, display_name: n, employee_id: v.emp || null}).select('id').single();
     if (ins.error) return ins.error.message;
     await loadTeam(); setTimeout(() => showInvite(ins.data.id), 0);
   });
