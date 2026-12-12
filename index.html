@@ -2,7 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Стройучёт</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIHJ4PSI5NiIgZmlsbD0iI2Q5NDQwZiIvPgo8cmVjdCB4PSI2NC4wIiB5PSI5Ni4wIiB3aWR0aD0iMTg0LjAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIyNjQuMCIgeT0iOTYuMCIgd2lkdGg9IjE4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iNjQuMCIgeT0iMjA4LjAiIHdpZHRoPSI4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iMTY0LjAiIHk9IjIwOC4wIiB3aWR0aD0iMTg0LjAiIGhlaWdodD0iOTYiIHJ4PSIxNiIgZmlsbD0iI2ZmZiIvPgo8cmVjdCB4PSIzNjQuMCIgeT0iMjA4LjAiIHdpZHRoPSI4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiNmZmYiLz4KPHJlY3QgeD0iNjQuMCIgeT0iMzIwLjAiIHdpZHRoPSIxODQuMCIgaGVpZ2h0PSI5NiIgcng9IjE2IiBmaWxsPSIjZmZmIi8+CjxyZWN0IHg9IjI2NC4wIiB5PSIzMjAuMCIgd2lkdGg9IjE4NC4wIiBoZWlnaHQ9Ijk2IiByeD0iMTYiIGZpbGw9IiMwZjE3MjAiLz4KPC9zdmc+">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -245,6 +248,21 @@ label.inl{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:
 .wkc .wkhits{list-style:none;padding:0}.wkc .wkhits li{margin:0 0 10px}
 @media (max-width:760px){.wiki{grid-template-columns:1fr}.wkside{position:static;max-height:none}.wkn{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
  .wkn button{flex:0 0 auto;border-left:0;border-bottom:3px solid transparent;white-space:nowrap;border-radius:8px 8px 0 0}.wkn button[aria-current=true]{border-bottom-color:var(--acc)}.wkc{padding:16px}}
+
+/* ===== Как мобильное приложение: фиксированный масштаб, табель прокручивается внутри своей области ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
+button,input,select,textarea,label,a,summary{touch-action:manipulation}
+*{-webkit-tap-highlight-color:transparent}
+button,.side,.side *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.app{grid-template-columns:232px minmax(0,1fr)}
+.main{min-width:0}
+.attwrap{max-width:100%;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+@media (min-width:761px) and (max-width:1100px){.app{grid-template-columns:80px minmax(0,1fr)}}
+@media (max-width:760px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  input,select,textarea{font-size:16px}    /* меньше 16px: iPhone увеличивает страницу при фокусе */
+}
 </style>
 </head>
 <body>
@@ -1253,7 +1271,7 @@ function vPay() {
   const ids = Object.keys(E);
   const sumT = `<h3 class="sec">По сотрудникам</h3><div class="card"><table><thead><tr><th>Сотрудник</th><th class="n">Дней</th><th class="n">Оклад</th><th class="n">За выходы</th><th class="n">Премии</th><th class="n">Сдельно</th><th class="n">Бензин</th><th class="n">Жильё</th><th class="n">Прочее</th><th class="n">Итого</th></tr></thead><tbody>` +
     ids.map(id => { const r = E[id]; return `<tr><td>${esc(empName(id))}</td><td class="n">${fmt(r.days)}</td><td class="n">${money(r.salary)}</td><td class="n">${money(r.day)}</td><td class="n">${money(r.bonus)}</td><td class="n">${money(r.piece)}</td><td class="n">${money(r.fuel)}</td><td class="n">${money(r.housing)}</td><td class="n">${money(r.other)}</td><td class="n"><b>${money(r.t)}</b></td></tr>`; }).join('') + `</tbody></table></div>`;
-  const det = x => x.kind === 'salary' ? `Оклад ${money(x.salary)}: ${fmt(x.days)} из ${fmt(x.norm_days)} дн.${(x.absent || []).length ? ' · пропусков: ' + x.absent.length + ' (' + esc(x.absent.map(a => dfmt(a).slice(0, 5)).join(', ')) + ')' : ''}` : x.kind === 'day' ? `${fmt(x.days)} дн. × ${money(x.rate)} · ${esc(daysText(x.weekdays))}`
+  const det = x => x.kind === 'salary' ? `Оклад ${money(x.salary)}: ${fmt(x.days)} из ${fmt(x.norm_days)} дн.${(x.absent || []).length ? ' · пропусков: ' + x.absent.length + ' (' + esc(x.absent.map(a => dfmt(a).slice(0, 5)).join(', ')) + ')' : ''}${x.salary_part === 1 ? ' · 1-я половина (10 числа)' : x.salary_part === 2 ? ' · 2-я половина (25 числа)' : ''}` : x.kind === 'day' ? `${fmt(x.days)} дн. × ${money(x.rate)} · ${esc(daysText(x.weekdays))}`
     : x.kind === 'piece' ? `${esc(x.title)}: ${fmt(x.qty)} ${esc(x.unit || 'ед.')} × ${money(x.rate)}` : esc(x.title || '—');
   const per = x => x.date_from === x.date_to ? esc(dfmt(x.date_from)) : esc(dfmt(x.date_from)) + ' – ' + esc(dfmt(x.date_to));
   const jr = `<h3 class="sec">Журнал выплат</h3><div class="card"><table><thead><tr><th>Дата</th><th>Сотрудник</th><th>Вид</th><th>Проект</th><th>Детали</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
@@ -1322,8 +1340,13 @@ function vStaff() {
    : '<div class="card empty">Добавьте сотрудников: у каждого свой оклад, ставка за выход и график работы.</div>');
 }
 
-function staffDialog(emp) {
+function staffDialog(emp, loaded) {
+  if (ACC && ACC.is_owner && !loaded) return loadTeam().then(() => staffDialog(emp, true));
   const d = $('#dlg');
+  const mem = emp ? T.members.find(m => m.employee_id === emp.id) : null;
+  const accessHtml = !(ACC && ACC.is_owner) ? '' : mem
+    ? `<label>Доступ в сервис</label><div class="tag" style="margin:0 0 8px">Роль: ${esc((T.roles.find(r => r.id === mem.role_id) || {name:'—'}).name)}${mem.status === 'disabled' ? ' · отключён' : mem.user_id ? ' · подключён' : ' · приглашение не принято'}. Менять роль и приглашения можно в разделе «Команда».</div>`
+    : `<label>Роль в сервисе</label><select id="sAcc"><option value="">Без доступа (только учёт)</option>${T.roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><div class="tag">Если выбрать роль, после сохранения появится ссылка-приглашение для этого сотрудника.</div>`;
   const e = emp || {day_rate:'', salary:'', schedule:[1, 2, 3, 4, 5], shift_start:'08:00', shift_end:'17:00', project_id:cur !== 'all' ? cur : '', active:true, foreman:false};
   const sch = new Set((e.schedule || []).map(Number));
   d.innerHTML = `<h2>${emp ? 'Изменить сотрудника' : 'Новый сотрудник'}</h2>
@@ -1332,12 +1355,13 @@ function staffDialog(emp) {
   <label>Телефон</label><input id="sT" value="${esc(e.phone || '')}">
   <div class="qrow"><div style="flex:1"><label>Оклад в месяц, ₽</label><input id="sSal" type="number" min="0" step="any" value="${e.salary ?? ''}"></div>
   <div style="flex:1"><label>Ставка за выход, ₽</label><input id="sR" type="number" min="0" step="any" value="${e.day_rate ?? ''}"></div></div>
-  <div class="tag">Оклад уменьшается за пропущенные дни. Ставка платится за каждый день, когда сотрудник вышел на объект. Сделка идёт сверх ставок как премия.</div>
+  <div class="tag">Оклад уменьшается за пропущенные дни и выплачивается двумя равными частями (10 и 25 числа): часть выбирается в окне выплаты. Ставка платится за каждый день, когда сотрудник вышел на объект. Сделка идёт сверх ставок как премия.</div>
   <label>График работы: дни недели</label><div class="seg wdays">${WD.map((w, i) => `<button type="button" data-w="${i + 1}" aria-pressed="${sch.has(i + 1)}">${w}</button>`).join('')}</div>
   <div class="qrow"><div style="flex:1"><label>Начало смены</label><input id="sS" type="time" value="${esc(e.shift_start || '')}"></div>
   <div style="flex:1"><label>Конец смены</label><input id="sE" type="time" value="${esc(e.shift_end || '')}"></div></div>
   <label>Основной проект</label><select id="sJ"><option value="">— не привязан —</option>${S.projects.map(p => `<option value="${p.id}" ${p.id === e.project_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-  <label>Роль</label><select id="sB"><option value="0" ${e.foreman ? '' : 'selected'}>Сотрудник</option><option value="1" ${e.foreman ? 'selected' : ''}>Бригадир (распределяет объёмы)</option></select>
+  <label>Роль в выработке</label><select id="sB"><option value="0" ${e.foreman ? '' : 'selected'}>Обычный сотрудник</option><option value="1" ${e.foreman ? 'selected' : ''}>Бригадир (распределяет объёмы)</option></select>
+  ${accessHtml}
   <label>Статус</label><select id="sA"><option value="1" ${e.active ? 'selected' : ''}>Работает</option><option value="0" ${e.active ? '' : 'selected'}>В архиве</option></select>
   <label>Заметка</label><input id="sM" value="${esc(e.note || '')}">
   <p class="err" id="sErr"></p><div class="foot"><button id="sC">Отмена</button><button class="p" id="sOk">Сохранить</button></div>`;
@@ -1349,8 +1373,19 @@ function staffDialog(emp) {
     const row = {name, position:$('#sP').value.trim(), phone:$('#sT').value.trim(), pay_type:salary > 0 ? 'salary' : 'day', day_rate:+$('#sR').value || 0, salary,
       schedule:[...d.querySelectorAll('[data-w]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => +b.dataset.w),
       shift_start:$('#sS').value || '', shift_end:$('#sE').value || '', project_id:$('#sJ').value || null, foreman:$('#sB').value === '1', active:$('#sA').value === '1', note:$('#sM').value.trim()};
+    const roleId = $('#sAcc') ? $('#sAcc').value : '';
     $('#sOk').disabled = true;
-    const ok = await write(emp ? db.from('employees').update(row).eq('id', emp.id) : db.from('employees').insert(row));
+    let ok, newId = emp ? emp.id : null;
+    if (emp) ok = await write(db.from('employees').update(row).eq('id', emp.id));
+    else {
+      const r = await db.from('employees').insert({...row, org_id: ACC.org_id}).select('id').single();
+      if (r.error) { toast(r.error.message); ok = false; } else { ok = true; newId = r.data.id; await load(); }
+    }
+    if (ok && roleId && newId) {
+      const m = await db.from('members').insert({org_id: ACC.org_id, role_id: roleId, display_name: name, employee_id: newId}).select('id').single();
+      if (m.error) toast('Сотрудник сохранён, но приглашение не создано: ' + m.error.message);
+      else { await loadTeam(); d.close(); setTimeout(() => showInvite(m.data.id), 0); return; }
+    }
     if (ok) d.close(); else $('#sOk').disabled = false;
   };
   d.showModal();
@@ -1571,6 +1606,7 @@ function payDialog(ed, preset) {
   <div id="gDay"><label>Ставка за день, ₽</label><input id="pR" type="number" min="0" step="any" value="${ed && ed.kind === 'day' ? x.rate : (ed ? '' : (x.rate ?? ''))}"></div>
   <div id="gSal"><div class="qrow"><div style="flex:1"><label>Оклад в месяц, ₽</label><input id="pS" type="number" min="0" step="any" value="${x.salary || ''}"></div>
     <div style="flex:1"><label>Норма рабочих дней</label><input id="pNm" type="number" min="1" step="1" value="${ed && ed.kind === 'salary' ? x.norm_days : ''}"></div></div>
+    <label>Как выплачивается оклад</label><select id="pSp"><option value="" ${(ed ? x.salary_part : (new Date().getDate() <= 17 ? 1 : 2)) ? '' : 'selected'}>Целиком за период</option><option value="1" ${(ed ? x.salary_part : (new Date().getDate() <= 17 ? 1 : 2)) === 1 ? 'selected' : ''}>1-я половина (выплата 10 числа)</option><option value="2" ${(ed ? x.salary_part : (new Date().getDate() <= 17 ? 1 : 2)) === 2 ? 'selected' : ''}>2-я половина (выплата 25 числа)</option></select>
     <label>Пропуски: нажмите на дату, если сотрудник не вышел</label><div id="pAbs" class="absgrid"></div></div>
   <div id="gTi"><label id="lTi">Описание</label><input id="pTi" value="${esc(x.title || '')}"></div>
   <div id="gPiece"><div class="qrow"><div style="flex:1"><label>Объём</label><input id="pQ" type="number" min="0" step="any" value="${ed && ed.kind === 'piece' ? x.qty : ''}"></div>
@@ -1588,11 +1624,18 @@ function payDialog(ed, preset) {
   const absAuto = () => new Set(attAbsent($('#pE').value, $('#pF').value, $('#pT').value));   // пропуски из табеля
   const absSet = () => { const a = new Set([...absAuto(), ...absOn]); absOff.forEach(i => a.delete(i)); return a; };
   const dayTb = () => attDayPay($('#pE').value, $('#pF').value, $('#pT').value, $('#pJ').value);  // выходы из табеля
+  const spart = () => +($('#pSp') ? $('#pSp').value : '') || 0;
+  const dayAll = () => {      // выходы по табелю + рабочие дни по графику, по которым в табеле нет отметок (например, 30.11 из прошлого месяца)
+    const emp = $('#pE').value, f = $('#pF').value, t = $('#pT').value, tb = attDayPay(emp, f, t, $('#pJ').value);
+    const marked = new Set((S.attendance || []).filter(a => a.employee_id === emp && a.work_date >= f && a.work_date <= t).map(a => a.work_date));
+    const free = (datesIn(f, t, wds()) || []).filter(v => !marked.has(v)), rate = +$('#pR').value || 0;
+    return {tb, free, rate, n: tb.n + free.length, sum: round2(tb.sum + free.length * rate)};
+  };
   const sal = () => salaryCalc($('#pF').value, $('#pT').value, wds(), +$('#pS').value || 0, $('#pNm').value, absSet());
   const computed = () => { const k = kind();
-    if (k === 'day') { const tb = dayTb(); return tb.n ? tb.sum : round2(countDays($('#pF').value, $('#pT').value, wds()) * (+$('#pR').value || 0)); }
+    if (k === 'day') return dayAll().sum;
     if (k === 'piece') return round2((+$('#pQ').value || 0) * (+$('#pRp').value || 0));
-    if (k === 'salary') { const c = sal(); return c.err ? null : c.amount; }
+    if (k === 'salary') { const c = sal(); return c.err ? null : (spart() ? round2(c.amount / 2) : c.amount); }
     return null; };
   const drawAbs = list => {
     const aset = absSet();
@@ -1605,12 +1648,15 @@ function payDialog(ed, preset) {
       if ($('#pF').value && !normTouched) $('#pNm').value = countDays(...monthBounds($('#pF').value), wds()) || '';
       const c = sal(); drawAbs(c.list);
       if (c.err) { $('#pSum').textContent = c.err; return; }
-      if (!touched) $('#pA').value = c.amount || '';
-      $('#pSum').textContent = `Стоимость дня: ${money(c.perDay)} (оклад ÷ ${c.norm} дн.). Пропусков: ${c.abs.length}. К оплате за ${c.worked} дн.${c.full ? '' : ' Период не равен месяцу: считаются рабочие дни периода.'}`;
+      const amt = spart() ? round2(c.amount / 2) : c.amount;
+      if (!touched) $('#pA').value = amt || '';
+      $('#pSum').textContent = `Стоимость дня: ${money(c.perDay)} (оклад ÷ ${c.norm} дн.). Пропусков: ${c.abs.length}. К оплате за ${c.worked} дн.: ${money(c.amount)}.${c.full ? '' : ' Период не равен месяцу: считаются рабочие дни периода.'}${spart() ? ` Выплата ${spart() === 1 ? '10' : '25'} числа: половина, ${money(amt)}.` : ''}`;
     } else if (k === 'day') {
       if (!touched) $('#pA').value = computed() || '';
-      const tb = dayTb();
-      $('#pSum').textContent = tb.n ? `По табелю: ${tb.n} выходов на сумму ${money(tb.sum)} (ставки из табеля).` : `В табеле за период выходов нет. Считаю по дням недели: ${countDays($('#pF').value, $('#pT').value, wds())} дн.`;
+      const da = dayAll();
+      $('#pSum').textContent = (da.tb.n ? `По табелю: ${da.tb.n} выходов на сумму ${money(da.tb.sum)}. ` : 'В табеле за период выходов нет. ')
+        + (da.free.length ? `По графику, без отметок в табеле: ${da.free.length} дн. (${da.free.map(v => dfmt(v).slice(0, 5)).join(', ')}) × ${money(da.rate)}. ` : '')
+        + `Итого ${da.n} дн. на ${money(da.sum)}.`;
     } else if (k === 'piece') {
       if (!touched) $('#pA').value = computed() || '';
       $('#pSum').textContent = 'Сумма = объём × расценка (можно исправить вручную).';
@@ -1629,6 +1675,7 @@ function payDialog(ed, preset) {
   $('#pAbs').onclick = e => { const b = e.target.closest('[data-abs]'); if (!b) return; const i = b.dataset.abs;
     if (absSet().has(i)) { absOn.delete(i); if (absAuto().has(i)) absOff.add(i); } else { absOff.delete(i); absOn.add(i); } calc(); };
   $('#pJ').onchange = calc;
+  $('#pSp').onchange = () => { touched = false; calc(); };
   $('#pA').oninput = () => { touched = true; };
   $('#pK').onchange = () => {
     touched = false; sync();
@@ -1656,10 +1703,8 @@ function payDialog(ed, preset) {
     if (!from || !to || to < from) return err('Проверьте период.');
     let wk = [], days = 0, rate = 0, qty = 0, unit = '', title = '', salary = 0, norm_days = 0, abs = [];
     if (k === 'day') {
-      const tb = dayTb();
-      if (tb.n) { days = tb.n; rate = round2(tb.sum / tb.n); }       // по табелю
-      else { wk = wds(); days = countDays(from, to, wk); rate = +$('#pR').value || 0; }
-      if (!days) return err('В табеле нет выходов за период, и в периоде нет выбранных дней недели.');
+      const da = dayAll(); wk = wds(); days = da.n; rate = da.n ? round2(da.sum / da.n) : 0;
+      if (!days) return err('В периоде нет рабочих дней: проверьте даты, дни недели и табель.');
     } else if (k === 'salary') {
       wk = wds(); salary = +$('#pS').value || 0;
       if (!(salary > 0)) return err('Укажите оклад в месяц.');
@@ -1673,7 +1718,7 @@ function payDialog(ed, preset) {
     }
     const hid = (preset && preset.house_id) || (ed && ed.house_id) || null;
     const row = {employee_id:$('#pE').value, project_id:$('#pJ').value || null, house_id:(hid && (houseOf(hid) || {}).project_id === $('#pJ').value) ? hid : null, kind:k, date_from:from, date_to:to, weekdays:wk, days, rate, qty, unit,
-      salary, norm_days, absent:abs, amount, payment:$('#pM').value, title, note:$('#pN').value.trim()};
+      salary, norm_days, absent:abs, salary_part: (k === 'salary' && spart()) ? spart() : null, amount, payment:$('#pM').value, title, note:$('#pN').value.trim()};
     $('#pOk').disabled = true;
     const ok = await write(ed ? db.from('payouts').update(row).eq('id', ed.id) : db.from('payouts').insert(row));
     if (ok) d.close(); else $('#pOk').disabled = false;
@@ -1686,7 +1731,7 @@ function exportPayXlsx() {
   if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
   const list = pays();
   const rows = list.map(x => ({'Период с':x.date_from, 'по':x.date_to, 'Сотрудник':empName(x.employee_id), 'Вид':PK[x.kind], 'Проект':x.project_id ? pname(x.project_id) : '',
-    'Дней':(x.kind === 'day' || x.kind === 'salary') ? +x.days : '', 'Дни недели':(x.kind === 'day' || x.kind === 'salary') ? daysText(x.weekdays) : '', 'Оклад':x.kind === 'salary' ? +x.salary : '', 'Норма дней':x.kind === 'salary' ? +x.norm_days : '', 'Пропусков':x.kind === 'salary' ? (x.absent || []).length : '', 'Даты пропусков':x.kind === 'salary' ? (x.absent || []).join(', ') : '', 'Ставка или расценка':+x.rate || '',
+    'Дней':(x.kind === 'day' || x.kind === 'salary') ? +x.days : '', 'Дни недели':(x.kind === 'day' || x.kind === 'salary') ? daysText(x.weekdays) : '', 'Оклад':x.kind === 'salary' ? +x.salary : '', 'Норма дней':x.kind === 'salary' ? +x.norm_days : '', 'Пропусков':x.kind === 'salary' ? (x.absent || []).length : '', 'Часть оклада':x.kind === 'salary' ? (x.salary_part === 1 ? '1-я половина (10 числа)' : x.salary_part === 2 ? '2-я половина (25 числа)' : 'Целиком') : '', 'Даты пропусков':x.kind === 'salary' ? (x.absent || []).join(', ') : '', 'Ставка или расценка':+x.rate || '',
     'Объём':x.kind === 'piece' ? +x.qty : '', 'Ед.':x.unit || '', 'Описание':x.title || '', 'Сумма':+x.amount, 'Оплата':PAY[x.payment] || 'Не указано', 'Заметка':x.note || ''}));
   const E = {}; list.forEach(x => { const r = E[x.employee_id] || (E[x.employee_id] = {'Сотрудник':empName(x.employee_id), 'Дней':0, 'Оклад':0, 'За выходы':0, 'Премии':0, 'Сдельно':0, 'Бензин':0, 'Жильё':0, 'Прочее':0, 'Итого':0});
     const col = {salary:'Оклад', day:'За выходы', bonus:'Премии', piece:'Сдельно', fuel:'Бензин', housing:'Жильё', other:'Прочее'}[x.kind]; r[col] += +x.amount; r['Итого'] += +x.amount; if (x.kind === 'day' || x.kind === 'salary') r['Дней'] += +x.days; });
@@ -2261,6 +2306,10 @@ function setUser(session) {
   if (user) setTimeout(start, 0); else { stop(); renderAuth(); }
 }
 
+function lockZoom() {
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), {passive:false}));
+  document.addEventListener('touchmove', e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, {passive:false});
+}
 function captureJoin() {
   const m = /[#&]join=([0-9a-f]{20,80})/i.exec(location.hash || '');
   if (!m) return;
@@ -2269,7 +2318,7 @@ function captureJoin() {
 }
 
 (async function init() {
-  captureJoin(); maxSetup(); applyTheme();
+  lockZoom(); captureJoin(); maxSetup(); applyTheme();
   if (SUPABASE_URL.startsWith('YOUR') || SUPABASE_KEY.startsWith('YOUR')) return renderSetup();
   db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   db.auth.onAuthStateChange((_e, s) => setUser(s));
