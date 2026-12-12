@@ -264,6 +264,28 @@ button,.side,.side *{-webkit-user-select:none;user-select:none;-webkit-touch-cal
   .main{padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}   /* запас под нижнее меню и плавающую кнопку: последняя карточка не прячется под ней */
   input,select,textarea{font-size:16px}    /* меньше 16px: iPhone увеличивает страницу при фокусе */
 }
+
+/* ===== Команда: компактные списки и раскрывающиеся роли ===== */
+.tmh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:22px 0 8px;flex-wrap:wrap}.tmh:first-child{margin-top:0}.tmh h3{margin:0}
+.tmc{background:var(--surf);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tmr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;border-top:1px solid var(--line)}.tmr:first-child{border-top:0}
+.tmr .nm{flex:1 1 150px;min-width:0}.tmr .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmr .nm .tag{margin:0}
+.tmr select{flex:0 0 160px;width:160px}
+.tmr .ac2{flex:1 1 100%;display:flex;gap:4px;flex-wrap:wrap}.tmr .ac2 button{padding:4px 10px;min-height:0}
+.rl{background:var(--surf);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden}.rl.open{border-color:var(--acc)}
+.rlh{width:100%;border:0;background:none;border-radius:0;padding:12px 14px;display:flex;align-items:center;gap:10px;text-align:left}
+.rlh b{flex:none}.rlh .sub{color:var(--mute);font-size:13px;margin-left:auto;text-align:right}.rlh svg{flex:none;transition:transform .15s}.rl.open .rlh svg{transform:rotate(180deg)}
+.rlp{border-top:1px solid var(--line)}
+.rlt{display:flex;gap:6px;padding:6px 10px;flex-wrap:wrap}
+.pm{max-height:min(50vh,400px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line)}
+.pm .pr{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,54px);align-items:center;padding:0 8px 0 14px;border-top:1px solid var(--line);font-size:14px}
+.pm .pr:first-child{border-top:0}
+.pm .pr.hd{position:sticky;top:0;z-index:1;background:var(--surf);color:var(--mute);font-size:12px;padding-top:6px;padding-bottom:6px}
+.pm .pr>span:not(:first-child){text-align:center}
+.pm .pr label{display:flex;align-items:center;justify-content:center;min-height:42px;cursor:pointer}
+.pm input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0}
+.rlf{display:flex;align-items:center;gap:8px;justify-content:flex-end;padding:10px 12px;border-top:1px solid var(--line);background:var(--surf)}
+.rlf .tag{margin:0;flex:1 1 auto}
 </style>
 </head>
 <body>
@@ -457,7 +479,7 @@ function renderNoOrg() {
   $('#root').innerHTML = `<div class="setup"><h1>Нет доступа к организации</h1><p>Ваш аккаунт пока не подключён ни к одной организации. Откройте ссылку-приглашение от руководителя или зарегистрируйте свою организацию под другой почтой.</p><p><button class="p" id="noOut">Выйти</button></p></div>`;
   $('#noOut').onclick = () => db.auth.signOut();
 }
-function stop() { ACC = null; T = {members:[], roles:[], perms:[], invites:[], err:''}; if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
+function stop() { TM = {open:'', draft:null}; ACC = null; T = {members:[], roles:[], perms:[], invites:[], err:''}; if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
   S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
 async function write(p) {
@@ -479,7 +501,7 @@ function renderShell() {
   $('#thm').onclick = cycleTheme; applyTheme();
   if (MX) $('#out').style.display = 'none';
   $('#proj').onchange = e => { cur = e.target.value; render(); };
-  $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; armed = ''; render(); if (tab === 'team') loadTeam(); } };
+  $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; armed = ''; render(); if (tab === 'team') loadTeam(); } };
   $('#view').onclick = e => tab === 'team' ? teamClick(e) : viewClick(e); $('#view').onchange = e => tab === 'team' ? teamChange(e) : filt(e); $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
   $('#orgBtn').onclick = orgDialog; paintOrg();
 }
@@ -2185,7 +2207,9 @@ async function maxLogin() {
 }
 
 // ---------- Команда и роли (только руководитель) ----------
-const ACTS = [['view','Смотреть'], ['create','Добавлять'], ['edit','Менять'], ['delete','Удалять']];
+const ACTS = [['view','Смотреть','Видит'], ['create','Добавлять','Добав.'], ['edit','Менять','Менять'], ['delete','Удалять','Удал.']];
+let TM = {open:'', draft:null};     // раскрытая роль и черновик её прав (до нажатия «Сохранить»)
+const roleNm = id => (T.roles.find(r => r.id === id) || {name:'—'}).name;
 async function loadTeam() {
   if (!ACC || !ACC.is_owner) return;
   const [m, r, pr, inv] = await Promise.all([
@@ -2204,29 +2228,45 @@ const inviteLink = tok => location.origin + location.pathname + '#join=' + tok;
 function vTeam() {
   if (!ACC || !ACC.is_owner) return '<div class="card empty">Раздел доступен руководителю.</div>';
   if (T.err) return `<div class="card empty">Не удалось загрузить: ${esc(T.err)}</div>`;
+  if (TM.open && !T.roles.some(r => r.id === TM.open)) TM = {open:'', draft:null};
   const stat = m => m.status === 'disabled' ? 'отключён' : m.user_id ? 'в сервисе' : (inviteOf(m.id) ? 'ждёт принятия ссылки' : 'ссылка не выдана или истекла');
-  const members = `<div class="add"><button class="p" data-tm="addMember">Добавить сотрудника</button></div>` +
-    `<div class="card"><table><thead><tr><th>Сотрудник</th><th>Роль</th><th>Статус</th><th></th></tr></thead><tbody>` +
-    T.members.map(m => { const own = m.user_id === user.id;
-      return `<tr><td>${esc(m.display_name || '—')}${own ? '<div class="tag">это вы</div>' : ''}</td>
-      <td><select data-tmrole="${m.id}" ${own ? 'disabled' : ''}>${T.roles.map(r => `<option value="${r.id}" ${r.id === m.role_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></td>
-      <td>${stat(m)}</td>
-      <td style="white-space:nowrap">${!m.user_id ? `<button class="g" data-tm="invite:${m.id}">${inviteOf(m.id) ? 'Новая ссылка' : 'Ссылка-приглашение'}</button>` : ''}
-      ${!own && m.user_id ? `<button class="g" data-tm="toggle:${m.id}">${m.status === 'disabled' ? 'Включить' : 'Отключить'}</button>` : ''}
-      ${!own ? `<button class="x" data-tm="del:${m.id}">Удалить</button>` : ''}</td></tr>`; }).join('') + `</tbody></table></div>`;
-  const roles = T.roles.map(r => r.is_owner
-    ? `<div class="card" style="padding:14px"><b>${esc(r.name)}</b><div class="tag">Полный доступ ко всем разделам и управление командой. Эту роль изменить нельзя.</div></div>`
-    : `<div class="card"><div style="display:flex;gap:8px;align-items:center;padding:12px 14px;flex-wrap:wrap"><b style="margin-right:auto">${esc(r.name)}</b><button class="g" data-tm="rename:${r.id}">Переименовать</button><button class="x" data-tm="delrole:${r.id}">Удалить роль</button></div>
-      <table><thead><tr><th>Раздел</th>${ACTS.map(a => `<th>${a[1]}</th>`).join('')}</tr></thead><tbody>` +
-      SEC_ORDER.map(sc => `<tr><td>${SEC_LABELS[sc]}</td>${ACTS.map(a => `<td><input type="checkbox" data-tmp="${r.id}:${sc}:${a[0]}" ${permOf(r.id, sc, a[0]) ? 'checked' : ''} ${sc === 'export' && a[0] !== 'view' ? 'disabled' : ''}></td>`).join('')}</tr>`).join('') +
-      `</tbody></table></div>`).join('');
-  return members + `<h3 style="margin:24px 0 8px">Роли и права</h3><div class="add"><button class="p" data-tm="addRole">Новая роль</button></div>` + roles +
-    `<p class="tag">Раздел, на который у роли нет права «Смотреть», сотруднику не показывается. Права проверяются и на сервере, поэтому обойти их из браузера нельзя. «Выгрузка в Excel» управляется одной галочкой «Смотреть».</p>`;
+  const members = `<div class="tmh"><h3>Участники</h3><button class="p" data-tm="addMember">Добавить сотрудника</button></div><div class="tmc">` +
+    (T.members.map(m => { const own = m.user_id === user.id;
+      const btns = (!m.user_id ? `<button class="g" data-tm="invite:${m.id}">${inviteOf(m.id) ? 'Новая ссылка' : 'Ссылка-приглашение'}</button>` : '')
+        + (!own && m.user_id ? `<button class="g" data-tm="toggle:${m.id}">${m.status === 'disabled' ? 'Включить' : 'Отключить'}</button>` : '')
+        + (!own ? `<button class="x" data-tm="del:${m.id}">Удалить</button>` : '');
+      return `<div class="tmr"><div class="nm"><b>${esc(m.display_name || '—')}</b><span class="tag">${own ? 'это вы · ' : ''}${stat(m)}</span></div>
+        <select data-tmrole="${m.id}" aria-label="Роль" ${own ? 'disabled' : ''}>${T.roles.map(r => `<option value="${r.id}" ${r.id === m.role_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+        ${btns ? `<div class="ac2">${btns}</div>` : ''}</div>`; }).join('') || '<div class="tmr tag">Пока никого нет.</div>') + `</div>`;
+  const chev = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const roles = T.roles.map(r => {
+    if (r.is_owner) return `<div class="rl"><div class="rlh" style="cursor:default"><b>${esc(r.name)}</b><span class="sub">полный доступ, изменить нельзя</span></div></div>`;
+    const isOpen = TM.open === r.id, c = TM.draft || {};
+    const nView = SEC_ORDER.filter(sc => permOf(r.id, sc, 'view')).length;
+    const head = `<button class="rlh" data-tm="role:${r.id}" aria-expanded="${isOpen}"><b>${esc(r.name)}</b><span class="sub">${nView} из ${SEC_ORDER.length} разделов</span>${chev}</button>`;
+    if (!isOpen) return `<div class="rl">${head}</div>`;
+    const rows = SEC_ORDER.map(sc => `<div class="pr"><span>${SEC_LABELS[sc]}</span>${ACTS.map(a => (sc === 'export' && a[0] !== 'view') ? '<span></span>'
+      : `<label><input type="checkbox" data-tmp="${r.id}:${sc}:${a[0]}" ${c[sc] && c[sc][a[0]] ? 'checked' : ''}></label>`).join('')}</div>`).join('');
+    return `<div class="rl open">${head}<div class="rlp"><div class="rlt"><button class="g" data-tm="rename:${r.id}">Переименовать</button><button class="x" data-tm="delrole:${r.id}">Удалить роль</button></div>
+      <div class="pm"><div class="pr hd"><span>Раздел</span>${ACTS.map(a => `<span>${a[2]}</span>`).join('')}</div>${rows}</div>
+      <div class="rlf"><button data-tm="rcancel">Отмена</button><button class="p" data-tm="rsave">Сохранить</button></div></div></div>`;
+  }).join('');
+  return members + `<div class="tmh"><h3>Роли и права</h3><button class="p" data-tm="addRole">Новая роль</button></div>` + roles +
+    `<p class="tag">Раздел без права «Видит» сотруднику не показывается. Права проверяются и на сервере. «Выгрузка в Excel» включается одной галочкой.</p>`;
 }
 async function teamClick(e) {
   const b = e.target.closest('[data-tm]'); if (!b) return;
   const [act, id] = b.dataset.tm.split(':');
   if (act === 'addMember') return memberDialog();
+  if (act === 'role') {
+    if (TM.open === id) return;                                   // открытый список не закрывается случайно
+    if (TM.open) return toast('Сначала сохраните или отмените изменения роли «' + roleNm(TM.open) + '».');
+    TM = {open: id, draft: {}};
+    SEC_ORDER.forEach(sc => TM.draft[sc] = {view: permOf(id, sc, 'view'), create: permOf(id, sc, 'create'), edit: permOf(id, sc, 'edit'), delete: permOf(id, sc, 'delete')});
+    return render();
+  }
+  if (act === 'rcancel') { TM = {open:'', draft:null}; return render(); }
+  if (act === 'rsave') return saveRole();
   if (act === 'invite') return showInvite(id);
   if (act === 'toggle') {
     const m = T.members.find(x => x.id === id); if (!m) return;
@@ -2256,26 +2296,35 @@ async function teamClick(e) {
     if (!confirm('Удалить роль?')) return;
     const r = await db.from('roles').delete().eq('id', id);
     if (r.error) toast(r.error.code === '23503' ? 'Роль назначена сотрудникам: сначала смените им роль.' : r.error.message);
+    else if (TM.open === id) TM = {open:'', draft:null};
     return loadTeam();
   }
 }
 function teamChange(e) {
   const t = e.target;
   if (t.dataset.tmrole) return changeRole(t.dataset.tmrole, t.value);
-  if (t.dataset.tmp) { const [rid, sc, act] = t.dataset.tmp.split(':'); return setPerm(rid, sc, act, t.checked); }
+  if (t.dataset.tmp) { const [rid, sc, act] = t.dataset.tmp.split(':'); return setDraft(rid, sc, act, t.checked); }
 }
 async function changeRole(mid, rid) {
   const r = await db.from('members').update({role_id: rid}).eq('id', mid);
   if (r.error) toast(r.error.message);
   await loadTeam();
 }
-async function setPerm(rid, sc, act, val) {
-  const c = {view: permOf(rid, sc, 'view'), create: permOf(rid, sc, 'create'), edit: permOf(rid, sc, 'edit'), delete: permOf(rid, sc, 'delete')};
+function setDraft(rid, sc, act, val) {     // правки копятся в черновике, на сервер уходят только по «Сохранить»
+  if (!TM.draft || TM.open !== rid) return;
+  const c = TM.draft[sc];
   c[act] = val;
   if (val && act !== 'view') c.view = true;
   if (!val && act === 'view') { c.create = false; c.edit = false; c.delete = false; }
-  const r = await db.from('role_permissions').upsert({role_id: rid, section: sc, can_view: c.view, can_create: c.create, can_edit: c.edit, can_delete: c.delete}, {onConflict: 'role_id,section'});
-  if (r.error) toast(r.error.message);
+  ACTS.forEach(([a2]) => { const el = document.querySelector(`[data-tmp="${rid}:${sc}:${a2}"]`); if (el) el.checked = !!c[a2]; });
+}
+async function saveRole() {
+  const rid = TM.open; if (!rid || !TM.draft) return;
+  const rows = SEC_ORDER.map(sc => { const c = TM.draft[sc]; return {role_id: rid, section: sc, can_view: !!c.view, can_create: !!c.create, can_edit: !!c.edit, can_delete: !!c.delete}; });
+  const r = await db.from('role_permissions').upsert(rows, {onConflict: 'role_id,section'});
+  if (r.error) return toast(r.error.message);
+  TM = {open:'', draft:null};
+  toast('Права роли сохранены.');
   await loadTeam();
 }
 function memberDialog() {
