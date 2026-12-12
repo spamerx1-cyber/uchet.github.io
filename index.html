@@ -261,6 +261,7 @@ button,.side,.side *{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 @media (min-width:761px) and (max-width:1100px){.app{grid-template-columns:80px minmax(0,1fr)}}
 @media (max-width:760px){
   .app{grid-template-columns:minmax(0,1fr)}
+  .main{padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}   /* запас под нижнее меню и плавающую кнопку: последняя карточка не прячется под ней */
   input,select,textarea{font-size:16px}    /* меньше 16px: iPhone увеличивает страницу при фокусе */
 }
 </style>
