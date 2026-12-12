@@ -503,6 +503,11 @@ function renderShell() {
   $('#proj').onchange = e => { cur = e.target.value; render(); };
   $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; armed = ''; render(); if (tab === 'team') loadTeam(); } };
   $('#view').onclick = e => tab === 'team' ? teamClick(e) : viewClick(e); $('#view').onchange = e => tab === 'team' ? teamChange(e) : filt(e); $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
+  $('#view').addEventListener('scroll', e => {            // событие scroll не всплывает: ловим на стадии перехвата
+    const t = e.target; if (!(t && t.classList && t.classList.contains('attwrap'))) return;
+    ATTX = t.scrollLeft; clearTimeout(attxT);
+    attxT = setTimeout(() => { try { localStorage.setItem('su-attx', String(Math.round(ATTX))); } catch (e2) {} }, 200);
+  }, true);
   $('#orgBtn').onclick = orgDialog; paintOrg();
 }
 
@@ -511,6 +516,7 @@ const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProje
 function render() {
   if (!$('#view')) return;
   const keep = {}, act = document.activeElement && document.activeElement.id;
+  let caret = null; try { const ae = document.activeElement; if (ae && ae.selectionStart != null) caret = [ae.selectionStart, ae.selectionEnd]; } catch (e) {}
   document.querySelectorAll('#view input,#view select').forEach(el => { if (el.id) keep[el.id] = el.value; });
   $('#proj').innerHTML = '<option value="all">Все проекты</option>' + S.projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   $('#proj').value = cur;
@@ -524,12 +530,16 @@ function render() {
     const okAdd = tab === 'pay' ? can('pay', 'create') : tab === 'staff' ? can('staff', 'create') : tab === 'piece' ? can('piece', 'create') : tab === 'att' ? can('att', 'create') : (tab === 'team' || tab === 'wiki') ? false : can('log', 'create');
     ab.style.display = okAdd ? '' : 'none';
   }
+  const aw0 = document.querySelector('#view .attwrap'); if (aw0) ATTX = aw0.scrollLeft;
   $('#view').innerHTML = VIEWS[tab]();
   labelCells();
+  const aw1 = document.querySelector('#view .attwrap'); if (aw1 && ATTX) aw1.scrollLeft = ATTX;
   Object.entries(keep).forEach(([id, v]) => { const el = document.getElementById(id);
     if (!el || (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === v))) return;    // устаревшее значение списка не возвращаем
     el.value = v; });
-  if (act) { const el = document.getElementById(act); if (el && el.closest('#view')) el.focus(); }
+  // фокус возвращаем только в текстовые поля (поиск и т.п.). На выпадающие списки и поля дат — нет:
+  // на iPhone программный focus() внутри касания открывает список заново сразу после выбора пункта
+  if (act) { const el = document.getElementById(act); if (el && el.closest('#view') && el.tagName === 'INPUT' && ['', 'text', 'search', 'number', 'tel', 'email', 'url'].includes(el.type)) { el.focus(); try { if (caret) el.setSelectionRange(caret[0], caret[1]); } catch (e) {} } }
 }
 
 const delBtn = (k, label = 'Удалить') => `<button class="x" data-del="${k}">${armed === k ? 'Точно?' : label}</button>`;
@@ -629,6 +639,7 @@ function bar() {
 
 function filt(e) {
   const t = e.target;
+  if (t.tagName === 'SELECT' && t.blur) t.blur();
   if (t.id === 'atp') { ATTP = t.value; return render(); }
   if (t.id === 'wks') { WKQ = t.value; return render(); }
   if (t.id === 'pcp') { PCP = t.value; PCH = ''; return render(); }
@@ -1314,6 +1325,19 @@ function vPay() {
 const MN9 = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const ATT = {worked:['✓', 'Вышел'], idle:['П', 'Вышел, простой (без сделки)'], absent:['✗', 'Не вышел'], sick:['Б', 'Больничный'], vacation:['О', 'Отпуск']};
 const ATT_CYCLE = ['', 'worked', 'idle', 'absent', 'sick', 'vacation'];
+// Прокрутка табеля только ручная: запоминаем положение, в том числе между сеансами
+let ATTX = 0, attxT = 0; try { ATTX = +localStorage.getItem('su-attx') || 0; } catch (e) {}
+// Порядок нажатий: ✓ → пусто → П → ✗ → Б → О → пусто → ✓ …  «Пустой» шаг после ✓ помним на этом устройстве
+let BLANKS = new Set(); try { BLANKS = new Set(JSON.parse(localStorage.getItem('su-attblank') || '[]')); } catch (e) {}
+function attNextStatus(cs, key) {
+  let next;
+  if (!cs) next = BLANKS.has(key) ? 'idle' : 'worked';
+  else if (cs === 'worked') next = '';
+  else next = ATT_CYCLE[(ATT_CYCLE.indexOf(cs) + 1) % ATT_CYCLE.length];
+  if (cs === 'worked') BLANKS.add(key); else BLANKS.delete(key);
+  try { localStorage.setItem('su-attblank', JSON.stringify([...BLANKS].slice(-400))); } catch (e) {}
+  return next;
+}
 const CUST = {work:'В работе', handed:'Сдан заказчику', accepted:'Принят заказчиком', paid:'Оплачен заказчиком'};
 let ATTM = (() => { const n = new Date(); return {y:n.getFullYear(), m:n.getMonth()}; })(), ATTP = '', PCP = '';
 const r2 = v => Math.round((+v || 0) * 100) / 100;
@@ -1424,7 +1448,7 @@ function vAtt() {
       return hs.length ? `<optgroup label="${esc(p.name)}">${hs.map(h => `<option value="h:${h.id}" ${ATTP === 'h:' + h.id ? 'selected' : ''}>${esc(h.address)}</option>`).join('')}</optgroup>`
         : `<option value="p:${p.id}" ${ATTP === 'p:' + p.id ? 'selected' : ''}>${esc(p.name)} (без дома)</option>`; }).join('')}</select>
     <button class="p" data-act="attFill">Отметить по графику до сегодня</button></div>
-    <p class="tag">Нажимайте на клетку: ✓ вышел → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П. Чтобы выходы шли в премию дома, выберите дом в списке над сеткой.</p>`;
+    <p class="tag">Нажимайте на клетку: ✓ вышел → пусто → П вышел, но простой (не идёт в зачёт сделки) → ✗ не вышел → Б больничный → О отпуск → пусто. Ставка за выход платится за ✓ и П. Чтобы выходы шли в премию дома, выберите дом в списке над сеткой.</p>`;
   if (!emps.length) return head + '<div class="card empty">Добавьте сотрудников в разделе «Сотрудники».</div>';
   let g = `<div class="attg" style="grid-template-columns:150px repeat(${nd},30px) 64px 64px"><div class="ah">Сотрудник</div>`;
   for (let d = 1; d <= nd; d++) { const iso = isoOf(y, m, d); g += `<div class="ah${iso === today() ? ' tdy' : ''}">${d}<small>${WD[wdOf(iso) - 1]}</small></div>`; }
@@ -1451,7 +1475,7 @@ function attTarget(e) {
 }
 async function attToggle(key) {
   const [empId, iso] = key.split('|'), e = S.employees.find(x => x.id === empId); if (!e) return;
-  const c0 = attOf(empId, iso), next = ATT_CYCLE[(ATT_CYCLE.indexOf(c0 ? c0.status : '') + 1) % ATT_CYCLE.length];
+  const c0 = attOf(empId, iso), next = attNextStatus(c0 ? c0.status : '', key);
   if (!next) { if (c0) await write(db.from('attendance').delete().eq('id', c0.id)); return; }
   const T = attTarget(e);
   if (c0) {
