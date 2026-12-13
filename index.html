@@ -309,6 +309,13 @@ button,.side,.side *{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 .auth .l>*{position:relative;z-index:1}
 button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 .card,.k{box-shadow:0 1px 2px rgba(6,33,59,.05)}
+.doclist{display:grid;gap:8px;margin:12px 0}
+.docitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.docitem .meta{min-width:0;overflow-wrap:anywhere}
+.docitem .meta b{display:block}
+.docitem .actions{display:flex;gap:6px;flex:none;flex-wrap:wrap}
+.docupload{border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:12px}
+.docupload button{margin-top:8px}
 </style>
 </head>
 <body>
@@ -357,7 +364,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const fmt = n => (+n || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2});
 const money = n => fmt(n) + ' ₽';
 
-let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
+let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
@@ -430,7 +437,7 @@ async function fetchAll(table, orders) {
   }
 }
 async function load() {
-  const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr] = await Promise.all([
+  const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr, docs] = await Promise.all([
     fetchAll('projects', [['created_at', true]]),
     fetchAll('items', [['name', true]]),
     fetchAll('entries', [['date', false], ['created_at', false]]),
@@ -441,7 +448,8 @@ async function load() {
     fetchAll('attendance', [['work_date', true]]),
     fetchAll('scope_items', [['created_at', true]]),
     fetchAll('work_logs', [['work_date', false]]),
-    fetchAll('houses', [['created_at', true]])
+    fetchAll('houses', [['created_at', true]]),
+    fetchAll('documents', [['created_at', false]])
   ]);
   const bad = p.error || i.error || e.error || sp.error;
   if (bad) return toast('Не удалось загрузить данные: ' + bad.message);
@@ -451,6 +459,8 @@ async function load() {
     evErr: ev.error ? ev.error.message : '',
     employees: emp.error ? [] : (emp.data || []),
     payouts: pay.error ? [] : (pay.data || []),
+    documents: docs.error ? [] : (docs.data || []),
+    docsErr: docs.error ? docs.error.message : '',
     hrErr: (emp.error || pay.error) ? (emp.error || pay.error).message : '',
     attendance: att.error ? [] : (att.data || []),
     scope: scp.error ? [] : (scp.data || []),
@@ -503,7 +513,7 @@ function renderNoOrg() {
   $('#noOut').onclick = () => db.auth.signOut();
 }
 function stop() { TM = {open:'', draft:null}; ACC = null; T = {members:[], roles:[], perms:[], invites:[], err:''}; if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
-  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
+  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
 async function write(p) {
   const {error} = await p;
@@ -1169,6 +1179,7 @@ const WIKI = [
   ${go('att', 'Табель')}`},
  {id:'pay', t:'Выплаты', h:`
   <p>Журнал выплат сотрудникам. Кнопка «Выплата» открывает окно; у любого вида выплаты есть <b>период «с / по»</b>, проект и способ оплаты (наличными, перевод, расчётный счёт).</p>
+  <p><b>Документы к выплате:</b> в журнале нажмите «Документы» рядом с нужной выплатой. Можно прикрепить несколько чеков, фотографий, сканов, PDF-счетов и Excel-файлов (.xls, .xlsx). Максимальный размер одного файла — 10 МБ. Документы хранятся в закрытом хранилище организации и доступны по правам.</p>
   <h3>Виды выплат</h3>
   <ul>
    <li><b>Оплата по дням (за выходы).</b> Если за период есть выходы в табеле, берутся они вместе со ставками из табеля. Если выходов нет, считается по дням недели и ставке из окна.</li>
@@ -1363,7 +1374,7 @@ function vPay() {
   const jr = `<h3 class="sec">Журнал выплат</h3><div class="card"><table><thead><tr><th>Дата</th><th>Сотрудник</th><th>Вид</th><th>Проект</th><th>Детали</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
     list.slice(0, 300).map(x => `<tr><td>${per(x)}</td><td>${esc(empName(x.employee_id))}</td><td>${esc(PK[x.kind])}</td><td>${x.project_id ? esc(pname(x.project_id)) : '—'}</td>
     <td>${det(x)}<div class="tag">${esc(PAY[x.payment] || 'Способ не указан')}${x.note ? ' · ' + esc(x.note) : ''}</div></td><td class="n">${money(x.amount)}</td>
-    <td style="white-space:nowrap">${editBtn('payouts:' + x.id)}${delBtn('payouts:' + x.id)}</td></tr>`).join('') + `</tbody></table></div>` +
+    <td style="white-space:nowrap">${can('docs', 'view') ? `<button data-docs="${x.id}">Документы (${(S.documents || []).filter(d => d.payout_id === x.id).length})</button>` : ''}${editBtn('payouts:' + x.id)}${delBtn('payouts:' + x.id)}</td></tr>`).join('') + `</tbody></table></div>` +
     (list.length > 300 ? '<p class="tag">Показаны первые 300 записей. Сузьте фильтры, чтобы увидеть остальные.</p>' : '');
   return head + sumT + jr;
 }
@@ -1825,6 +1836,103 @@ function payDialog(ed, preset) {
   d.showModal();
 }
 
+
+// ---------- Документы к выплате ----------
+const DOC_MAX = 10 * 1024 * 1024;
+const DOC_MIME = {
+  jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp',
+  heic:'image/heic', heif:'image/heif', pdf:'application/pdf',
+  xls:'application/vnd.ms-excel',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+};
+const DOC_ACCEPT = '.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.xls,.xlsx,image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const DOC_KINDS = {receipt:'Чек', invoice:'Счёт', act:'Акт', photo:'Фото', other:'Другое'};
+const docSize = n => n < 1024 * 1024 ? (n / 1024).toFixed(0) + ' КБ' : (n / 1024 / 1024).toFixed(2) + ' МБ';
+
+function payoutDocsDialog(payoutId) {
+  const payout = S.payouts.find(x => x.id === payoutId);
+  if (!payout) return toast('Выплата не найдена.');
+  if (!can('docs', 'view')) return toast('Нет права просматривать документы.');
+  const d = $('#dlg');
+  const docs = (S.documents || []).filter(x => x.payout_id === payoutId)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const canUpload = can('docs', 'create');
+  const canDelete = can('docs', 'delete');
+  const rows = docs.length ? `<div class="doclist">${docs.map(x => `<div class="docitem">
+    <div class="meta"><b>${esc(x.title || x.file_name)}</b><span class="tag">${esc(DOC_KINDS[x.kind] || 'Документ')} · ${esc(x.file_name)} · ${docSize(+x.size_bytes || 0)} · ${dfmt(String(x.created_at || '').slice(0,10))}</span></div>
+    <div class="actions"><button type="button" data-doc-open="${x.id}">Открыть</button><button type="button" data-doc-download="${x.id}">Скачать</button>${canDelete ? `<button type="button" class="x" data-doc-remove="${x.id}">Удалить</button>` : ''}</div>
+  </div>`).join('')}</div>` : '<div class="card empty">К этой выплате пока не прикреплены документы.</div>';
+  d.innerHTML = `<h2>Документы к выплате</h2>
+    <p class="tag">${esc(empName(payout.employee_id))} · ${dfmt(payout.date_from)} – ${dfmt(payout.date_to)} · ${money(payout.amount)}</p>
+    ${rows}
+    ${canUpload ? `<div class="docupload">
+      <label>Тип документа</label><select id="docKind">${Object.entries(DOC_KINDS).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <label>Файлы (до 10 МБ каждый)</label><input id="docFiles" type="file" multiple accept="${DOC_ACCEPT}">
+      <p class="tag">Поддерживаются фото, PDF и таблицы Excel (.xls, .xlsx). Можно выбрать несколько файлов.</p>
+      <p class="err" id="docErr"></p><button class="p" id="docUpload">Загрузить документы</button>
+    </div>` : '<p class="tag">У вас нет права добавлять документы.</p>'}
+    <div class="foot"><button id="docClose">Закрыть</button></div>`;
+  d.onclick = async e => {
+    const open = e.target.closest('[data-doc-open]');
+    const download = e.target.closest('[data-doc-download]');
+    if (open || download) {
+      const docId = open ? open.dataset.docOpen : download.dataset.docDownload;
+      const doc = docs.find(x => x.id === docId);
+      if (!doc) return;
+      const w = open ? window.open('about:blank', '_blank') : null;
+      const options = download ? {download: doc.file_name} : {};
+      const {data, error} = await db.storage.from('documents').createSignedUrl(doc.file_path, 300, options);
+      if (error || !data || !data.signedUrl) { if (w) w.close(); return toast('Не удалось получить ссылку: ' + (error ? error.message : 'ссылка недоступна')); }
+      if (open && w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+      return;
+    }
+    const remove = e.target.closest('[data-doc-remove]');
+    if (remove) {
+      if (!canDelete) return toast('Нет права удалять документы.');
+      const doc = docs.find(x => x.id === remove.dataset.docRemove);
+      if (!doc || !confirm('Удалить документ «' + doc.file_name + '»?')) return;
+      const {error: storageError} = await db.storage.from('documents').remove([doc.file_path]);
+      if (storageError) return toast('Не удалось удалить файл: ' + storageError.message);
+      const {error: rowError} = await db.from('documents').delete().eq('id', doc.id);
+      if (rowError) { await load(); return toast('Файл удалён, но запись документа не удалось удалить: ' + rowError.message); }
+      S.documents = (S.documents || []).filter(x => x.id !== doc.id);
+      render(); payoutDocsDialog(payoutId);
+      toast('Документ удалён.');
+      return;
+    }
+    if (e.target.closest('#docClose')) { d.close(); return; }
+    if (e.target.closest('#docUpload')) {
+      if (!canUpload) return toast('Нет права загружать документы.');
+      const input = $('#docFiles'), files = [...(input && input.files || [])];
+      const err = $('#docErr');
+      if (!files.length) { if (err) err.textContent = 'Выберите хотя бы один файл.'; return; }
+      const kind = $('#docKind').value;
+      const btn = $('#docUpload'); btn.disabled = true; btn.textContent = 'Загрузка…';
+      for (const file of files) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const mime = file.type || DOC_MIME[ext] || '';
+        if (file.size < 1 || file.size > DOC_MAX) { if (err) err.textContent = `Файл «${file.name}» превышает лимит 10 МБ или пустой.`; btn.disabled = false; btn.textContent = 'Загрузить документы'; return; }
+        if (!Object.values(DOC_MIME).includes(mime)) { if (err) err.textContent = `Формат файла «${file.name}» не поддерживается.`; btn.disabled = false; btn.textContent = 'Загрузить документы'; return; }
+        const fileName = String(file.name || 'document').slice(0,255);
+        const path = `${ACC.org_id}/${payout.id}/${crypto.randomUUID()}${ext ? '.' + ext : ''}`;
+        const {error: uploadError} = await db.storage.from('documents').upload(path, file, {contentType:mime, upsert:false});
+        if (uploadError) { if (err) err.textContent = `Не удалось загрузить «${fileName}»: ${uploadError.message}`; btn.disabled = false; btn.textContent = 'Загрузить документы'; return; }
+        const row = {org_id:ACC.org_id, user_id:user.id, kind, title:fileName.slice(0,200), file_path:path, file_name:fileName, mime_type:mime, size_bytes:file.size, project_id:payout.project_id || null, employee_id:payout.employee_id || null, payout_id:payout.id};
+        const {data: saved, error: insertError} = await db.from('documents').insert(row).select('*').single();
+        if (insertError) {
+          await db.storage.from('documents').remove([path]);
+          if (err) err.textContent = `Файл «${fileName}» загружен, но запись не сохранилась: ${insertError.message}`;
+          btn.disabled = false; btn.textContent = 'Загрузить документы'; return;
+        }
+        S.documents = [...(S.documents || []), saved];
+      }
+      render(); payoutDocsDialog(payoutId); toast('Документы прикреплены к выплате.');
+      return;
+    }
+  };
+  if (!d.open) d.showModal();
+}
+
 function exportPayXlsx() {
   if (!can('export')) return toast('Нет права на выгрузку в Excel.');
   if (!window.XLSX) return toast('Библиотека Excel не загрузилась. Проверьте интернет.');
@@ -2179,6 +2287,7 @@ async function viewClick(e) {
   if (D.act === 'addLog') return logDialog();
   if (D.act === 'payBonus') return payDialog(null, {kind:'bonus', employee_id:D.emp, project_id:PCP, house_id:PCH, amount:+D.amt, title:'Премия: ' + pname(PCP) + ', ' + hName(PCH)});
   if (D.act === 'addEmp') return staffDialog();
+  if (D.docs) return payoutDocsDialog(D.docs);
   if (D.act === 'addPay') return payDialog();
   if (D.act === 'payXlsx') return exportPayXlsx();
   if (D.act === 'payShare') { SHARE_NEXT = true; return exportPayXlsx(); }
