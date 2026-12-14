@@ -639,7 +639,7 @@ function vNotes() {
 }
 function vPhotos() {
   const rows=S.projectPhotos.filter(x=>cur==='all'||x.project_id===cur);
-  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addProjectPhoto">Добавить фото по ссылке</button></div>`+
+  return `<div class="fbar">${projectSelector(cur,true)}<button data-act="checkYandex">Проверить Яндекс Диск</button><button class="p" data-act="addProjectPhoto">Добавить фото по ссылке</button></div>`+
   (rows.length?`<div class="grid photos-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card photo-card"><a href="${esc(x.photo_url)}" target="_blank" rel="noopener"><img src="${esc(x.photo_url)}" alt="${esc(x.title||'Фотоотчёт')}" loading="lazy"></a><div class="photo-body"><b>${esc(x.title||'Фотоотчёт')}</b><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.taken_at)}</div><p>${esc(x.caption)}</p>${delBtn('project_photos:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Пока нет фотоотчётов. На этом этапе можно добавлять ссылки на изображения; загрузку и синхронизацию с Яндекс Диском подключим позже.</div>');
 }
 const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:vOrders, houses:vHouses, projectDocs:vProjectDocs, photos:vPhotos, notes:vNotes};
@@ -2485,6 +2485,16 @@ async function viewClick(e) {
   if (D.act === 'addProjectNote') return projectNoteDialog();
   if (D.act === 'addProjectDoc') return projectDocDialog();
   if (D.act === 'addProjectPhoto') return projectPhotoDialog();
+  if (D.act === 'checkYandex') {
+    t.disabled = true; const old = t.textContent; t.textContent = 'Проверяем…';
+    try { const {data, error} = await db.functions.invoke('yandex-disk-check', {body:{}});
+      if (error) toast('Не удалось вызвать проверку: ' + error.message);
+      else if (data && data.ok) toast('Яндекс Диск подключён. Доступ подтверждён.');
+      else toast('Яндекс Диск не подтвердил доступ: ' + ((data && data.error) || 'неизвестная ошибка'));
+    } catch (err) { toast('Ошибка проверки Яндекс Диска: ' + (err.message || err)); }
+    finally { t.disabled = false; t.textContent = old; }
+    return;
+  }
   if (D.orderView) return orderDetail(D.orderView);
   if (D.orderReceive) return receiveOrder(D.orderReceive);
   if (D.act === 'addHouse') return houseDialog();
