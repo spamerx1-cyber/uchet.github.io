@@ -640,6 +640,28 @@ function vNotes() {
   (rows.length?`<div class="grid notes-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card note-card"><h3>${esc(x.title||'Без заголовка')}</h3><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.updated_at.slice(0,10))}</div><p>${esc(x.body).replace(/\n/g,'<br>')}</p><div class="row">${editBtn('project_notes:'+x.id)}${delBtn('project_notes:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Заметки по проектам и отдельным адресам будут храниться здесь.</div>');
 }
 const PHOTO_PREVIEW_CACHE = new Map();
+function appConfirm(message, confirmLabel='Удалить') {
+  return new Promise(resolve => {
+    const overlay=document.createElement('div');
+    overlay.setAttribute('role','presentation');
+    overlay.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:18px;';
+    const panel=document.createElement('div');
+    panel.setAttribute('role','alertdialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Подтверждение действия');
+    panel.style.cssText='width:min(440px,100%);background:var(--card,#fff);color:var(--text,#222);border:1px solid var(--border,#ddd);border-radius:16px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.3);';
+    const title=document.createElement('div');title.textContent='Подтвердите действие';title.style.cssText='font-size:18px;font-weight:700;margin-bottom:12px;';
+    const body=document.createElement('div');body.textContent=message;body.style.cssText='font-size:15px;line-height:1.5;white-space:pre-wrap;margin-bottom:20px;';
+    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;';
+    const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Отмена';
+    cancel.style.cssText='padding:11px 16px;border:1px solid var(--border,#ccc);border-radius:10px;background:transparent;color:inherit;';
+    const yes=document.createElement('button');yes.type='button';yes.textContent=confirmLabel;
+    yes.style.cssText='padding:11px 16px;border:0;border-radius:10px;background:#b42318;color:#fff;font-weight:600;';
+    let settled=false;const finish=value=>{if(settled)return;settled=true;overlay.remove();resolve(value);};
+    cancel.addEventListener('click',()=>finish(false));yes.addEventListener('click',()=>finish(true));
+    overlay.addEventListener('click',e=>{if(e.target===overlay)finish(false);});
+    actions.append(cancel,yes);panel.append(title,body,actions);overlay.append(panel);document.body.append(overlay);
+    yes.focus();
+  });
+}
 async function photoPreviewUrl(photo) {
   if (PHOTO_PREVIEW_CACHE.has(photo.id)) return PHOTO_PREVIEW_CACHE.get(photo.id);
   const {data:sessionData}=await db.auth.getSession();
@@ -665,7 +687,7 @@ async function syncPhotoAlbums(){
 }
 async function removeProjectPhoto(photoId,albumKey){
   const photo=S.projectPhotos.find(x=>x.id===photoId);if(!photo)return;
-  if(!confirm('Удалить эту фотографию с Яндекс Диска и из фотоальбома? Это действие нельзя отменить.'))return;
+  if(!await appConfirm('Удалить эту фотографию с Яндекс Диска и из фотоальбома? Это действие нельзя отменить.'))return;
   const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'delete_photo',photo_id:photoId}});
   if(error||!data?.ok)return toast('Не удалось удалить фото: '+(error?.message||data?.error||'неизвестная ошибка'));
   for(const [id,url] of PHOTO_PREVIEW_CACHE){if(id===photoId){URL.revokeObjectURL(url);PHOTO_PREVIEW_CACHE.delete(id);}}
@@ -673,7 +695,7 @@ async function removeProjectPhoto(photoId,albumKey){
 }
 async function removePhotoAlbum(projectId,houseId){
   const h=S.houses.find(x=>x.id===houseId);const name=h?.address||'этот адрес';
-  if(!confirm('Удалить альбом «'+name+'»? Будет безвозвратно удалена папка адреса со ВСЕМИ файлами на Яндекс Диске, а также все записи этого альбома в Стройучёте.'))return;
+  if(!await appConfirm('Удалить альбом «'+name+'»? Будет безвозвратно удалена папка адреса со ВСЕМИ файлами на Яндекс Диске, а также все записи этого альбома в Стройучёте.'))return;
   const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'delete_album',project_id:projectId,house_id:houseId}});
   if(error||!data?.ok)return toast('Не удалось удалить альбом: '+(error?.message||data?.error||'неизвестная ошибка'));
   await load();toast('Альбом и его папка на Яндекс Диске удалены.');
