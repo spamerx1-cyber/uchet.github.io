@@ -343,9 +343,9 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
  .nav-mobile>.nav-group>.nav-group-btn span{flex:none;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}
  .nav-mobile>.nav-group>.nav-group-btn svg{width:20px;height:20px}
  .nav-chevron{display:none}
- .nav-mobile .nav-submenu{display:none;position:fixed;left:8px;right:8px;bottom:calc(68px + env(safe-area-inset-bottom,0px));max-height:min(56dvh,460px);overflow-y:auto;padding:8px;background:var(--side);border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 10px 35px rgba(0,0,0,.32);z-index:21}
- .nav-mobile .nav-group.open>.nav-submenu{display:flex}
- .nav-mobile .nav-submenu button{font-size:14px;min-height:44px;padding:10px 12px;border-radius:9px;border-left:0}
+ .nav-mobile .nav-submenu{display:none;position:fixed;left:10px;right:10px;bottom:calc(68px + env(safe-area-inset-bottom,0px));max-height:min(34dvh,280px);overflow-y:auto;padding:6px;background:var(--side);border:1px solid rgba(255,255,255,.12);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.24);z-index:21;display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .nav-mobile .nav-group.open>.nav-submenu{display:grid}
+ .nav-mobile .nav-submenu button{font-size:13px;min-height:40px;padding:8px 9px;border-radius:9px;border-left:0;white-space:normal;line-height:1.25}
  .nav-mobile .nav-submenu button[aria-current=page]{background:rgba(255,255,255,.12)}
  .nav-mobile .nav-admin-label{padding:12px 12px 4px}
  .main{padding-bottom:100px!important}
@@ -598,7 +598,7 @@ function renderShell() {
     const action = e.target.closest('[data-menu-action]');
     if (action) { if (action.dataset.menuAction === 'orgSettings') orgDialog(); return; }
     const b = e.target.closest('[data-tab]');
-    if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; menuOpen = b.dataset.group || menuOpen; armed = ''; render(); if (tab === 'team') loadTeam(); return; }
+    if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; menuOpen = ''; armed = ''; render(); if (tab === 'team') loadTeam(); return; }
     const g = e.target.closest('[data-menu-group]');
     if (g) { const id = g.dataset.menuGroup; const cfg = MENU_GROUPS.find(x => x.id === id); if (cfg && cfg.direct) { tab = cfg.direct; menuOpen = id; render(); return; } menuOpen = menuOpen === id ? '' : id; renderNav(); }
   };
@@ -654,7 +654,7 @@ function renderNav() {
       return `<div class="nav-group direct"><button class="nav-group-btn ${tab === g.direct ? 'active' : ''}" data-menu-group="${g.id}">${ic(g.icon)}<span>${g.label}</span>${g.id === 'calendar' && due ? `<b class="nb">${due}</b>` : ''}</button></div>`;
     }
     const tabs = visibleMenuTabs(g.tabs || []); if (!tabs.length) return '';
-    const active = tabs.includes(tab), open = menuOpen === g.id || (active && !menuOpen);
+    const active = tabs.includes(tab), open = menuOpen === g.id;
     const items = tabs.map(k => k === 'orgSettings'
       ? `<button data-menu-action="orgSettings">${ic('theme')}<span>Настройки организации</span></button>`
       : `<button data-tab="${k}" data-group="${g.id}" ${tab === k ? 'aria-current="page"' : ''}>${ic(k === 'order' ? 'order' : k === 'houses' ? 'house' : k === 'projectDocs' ? 'docs' : k === 'photos' ? 'photos' : k === 'notes' ? 'notes' : k === 'team' ? 'staff' : k)}<span>${TAB_LABELS[k]}</span></button>`).join('');
