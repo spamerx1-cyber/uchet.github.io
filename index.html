@@ -316,6 +316,42 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 .docitem .actions{display:flex;gap:6px;flex:none;flex-wrap:wrap}
 .docupload{border:1px dashed var(--line);border-radius:12px;padding:12px;margin-top:12px}
 .docupload button{margin-top:8px}
+
+/* ===== Новая группированная навигация ===== */
+.nav-desktop,.nav-mobile{display:flex;flex-direction:column;gap:7px;min-width:0}
+.nav-mobile{display:none}
+.nav-group{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nav-group-btn{width:100%;justify-content:flex-start;background:transparent!important;border:0!important;color:inherit!important;padding:11px 12px!important;border-radius:10px!important;text-align:left;font-weight:700}
+.nav-group-btn.active,.nav-group.has-active>.nav-group-btn{background:rgba(255,255,255,.1)!important;color:#fff!important}
+.nav-group-btn svg{width:19px;height:19px}
+.nav-group-btn span{flex:1;text-align:left}
+.nav-chevron{font-size:14px;opacity:.65}
+.nav-submenu{display:none;flex-direction:column;gap:2px;padding:2px 0 5px 12px}
+.nav-group.open>.nav-submenu{display:flex}
+.nav-submenu button{width:100%;justify-content:flex-start;background:transparent;border:0;color:var(--sidetx);padding:9px 10px 9px 13px;border-left:2px solid transparent;border-radius:4px 9px 9px 4px;font-size:13px;text-align:left}
+.nav-submenu button svg{width:17px;height:17px;opacity:.8}
+.nav-submenu button span{flex:1;text-align:left}
+.nav-submenu button[aria-current=page]{background:rgba(255,255,255,.08);color:#fff;border-left-color:var(--accside);font-weight:800}
+.nav-admin-label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--sidetx);opacity:.65;padding:10px 12px 3px}
+@media(max-width:760px){
+ .side{padding:0!important;display:block!important;height:auto!important;min-height:0!important;max-height:none!important;background:transparent!important;pointer-events:none}
+ .side nav{pointer-events:auto;position:fixed;left:0;right:0;bottom:0;z-index:20;display:block!important;overflow:visible!important;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:var(--side);box-shadow:0 -6px 22px rgba(0,0,0,.18)}
+ .nav-desktop{display:none!important}
+ .nav-mobile{display:flex;flex-direction:row;align-items:stretch;justify-content:space-around;gap:2px}
+ .nav-mobile>.nav-group{flex:1 1 0;min-width:0}
+ .nav-mobile>.nav-group>.nav-group-btn{min-height:52px;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:5px 2px!important;font-size:10.5px;line-height:1.15;border-radius:9px!important;white-space:nowrap}
+ .nav-mobile>.nav-group>.nav-group-btn span{flex:none;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .nav-mobile>.nav-group>.nav-group-btn svg{width:20px;height:20px}
+ .nav-chevron{display:none}
+ .nav-mobile .nav-submenu{display:none;position:fixed;left:8px;right:8px;bottom:calc(68px + env(safe-area-inset-bottom,0px));max-height:min(56dvh,460px);overflow-y:auto;padding:8px;background:var(--side);border:1px solid rgba(255,255,255,.12);border-radius:16px;box-shadow:0 10px 35px rgba(0,0,0,.32);z-index:21}
+ .nav-mobile .nav-group.open>.nav-submenu{display:flex}
+ .nav-mobile .nav-submenu button{font-size:14px;min-height:44px;padding:10px 12px;border-radius:9px;border-left:0}
+ .nav-mobile .nav-submenu button[aria-current=page]{background:rgba(255,255,255,.12)}
+ .nav-mobile .nav-admin-label{padding:12px 12px 4px}
+ .main{padding-bottom:100px!important}
+}
+@media(min-width:761px){.side nav{overflow-y:auto;min-height:0}.nav-group-btn{min-height:42px}}
+
 </style>
 </head>
 <body>
@@ -343,19 +379,35 @@ const IC = {
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   out:'<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
-  theme:'<circle cx="12" cy="12" r="9"/><path class="f" d="M12 3a9 9 0 0 1 0 18z"/>'
+  theme:'<circle cx="12" cy="12" r="9"/><path class="f" d="M12 3a9 9 0 0 1 0 18z"/>',
+  order:'<path d="M3 3h2l2.2 11.5a2 2 0 0 0 2 1.5h8.9a2 2 0 0 0 2-1.6L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/>',
+  house:'<path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-7h6v7"/>',
+  docs:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 13h7M9 17h7"/>',
+  photos:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+  notes:'<path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ''}</svg>`;
-const TABS = [['stock','Остатки'],['log','Журнал'],['items','Позиции'],['projects','Проекты'],['suppliers','Поставщики'],['staff','Сотрудники'],['att','Табель'],['pay','Выплаты'],['piece','Сделка'],['calendar','Календарь'],['team','Команда'],['wiki','Справка']];
+const TAB_LABELS = {order:'Заказ',stock:'Остатки',log:'Журнал операций',items:'Позиции',suppliers:'Поставщики',projects:'Проекты',houses:'Адреса объектов',projectDocs:'Документация по проектам',photos:'Фотоотчёты',notes:'Заметки',staff:'Список сотрудников',att:'Табель',piece:'Сделка',pay:'Выплаты',calendar:'Календарь',team:'Команда и права',wiki:'Справка'};
+const MENU_GROUPS = [
+  {id:'purchases',label:'Закупки',icon:'stock',tabs:['order','stock','log','items','suppliers'],mobile:true},
+  {id:'projects',label:'Проекты',icon:'projects',tabs:['projects','houses','projectDocs','photos','notes'],mobile:true},
+  {id:'staff',label:'Сотрудники',icon:'staff',tabs:['staff','att','piece','pay'],mobile:true},
+  {id:'calendar',label:'Календарь',icon:'calendar',direct:'calendar',mobile:true},
+  {id:'help',label:'Справка',icon:'wiki',direct:'wiki',mobile:false},
+  {id:'admin',label:'Администрирование',icon:'team',tabs:['team','orgSettings'],owner:true,mobile:false}
+];
+let menuOpen = 'purchases';
 IC.team = IC.staff;
 
 // ---------- Организация, роли и права ----------
 let ACC = null, T = {members:[], roles:[], perms:[], invites:[], err:''};
-const SEC_LABELS = {stock:'Остатки', log:'Журнал операций', items:'Позиции', projects:'Проекты и дома', suppliers:'Поставщики', staff:'Сотрудники', att:'Табель', pay:'Выплаты', piece:'Сделка и выработка', calendar:'Календарь', export:'Выгрузка в Excel', reports:'Отчёты монтажников'};
-const SEC_ORDER = ['stock','log','items','projects','suppliers','staff','att','pay','piece','calendar','export','reports'];
-const TAB_SEC = {stock:'stock', log:'log', items:'items', projects:'projects', suppliers:'suppliers', staff:'staff', att:'att', pay:'pay', piece:'piece', calendar:'calendar'};
+const SEC_LABELS = {stock:'Остатки', log:'Журнал операций', items:'Позиции', projects:'Проекты и дома', suppliers:'Поставщики', staff:'Сотрудники', att:'Табель', pay:'Выплаты', piece:'Сделка и выработка', calendar:'Календарь', docs:'Документация и фото', export:'Выгрузка в Excel', reports:'Отчёты монтажников'};
+const SEC_ORDER = ['stock','log','items','projects','suppliers','staff','att','pay','piece','calendar','docs','export','reports'];
+const TAB_SEC = {order:'log',stock:'stock',log:'log',items:'items',projects:'projects',houses:'projects',projectDocs:'docs',photos:'docs',notes:'projects',suppliers:'suppliers',staff:'staff',att:'att',pay:'pay',piece:'piece',calendar:'calendar'};
 const can = (sec, act = 'view') => !!ACC && (ACC.is_owner || !!(ACC.permissions && ACC.permissions[sec] && ACC.permissions[sec][act]));
-const visTabs = () => TABS.filter(([k]) => k === 'wiki' || (k === 'team' ? !!(ACC && ACC.is_owner) : can(TAB_SEC[k])));
+const tabAllowed = k => k === 'wiki' || (k === 'team' ? !!(ACC && ACC.is_owner) : k === 'orgSettings' ? !!(ACC && ACC.is_owner) : can(TAB_SEC[k]));
+const visibleMenuTabs = tabs => tabs.filter(tabAllowed);
 const JOIN_KEY = 'stroyuchet_join';
 const joinToken = () => { try { return localStorage.getItem(JOIN_KEY) || ''; } catch (e) { return ''; } };
 const clearJoin = () => { try { localStorage.removeItem(JOIN_KEY); } catch (e) {} };
@@ -524,27 +576,67 @@ async function write(p) {
 // ---------- Оболочка ----------
 function renderShell() {
   $('#root').innerHTML = `<div class="app"><aside class="side"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a4373"/><stop offset="1" stop-color="#1b9dcf"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#lg)"/><rect x="96.0" y="120.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="264.0" y="120.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="96.0" y="216.0" width="68.0" height="80" rx="14" fill="#fff"/><rect x="180.0" y="216.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="348.0" y="216.0" width="68.0" height="80" rx="14" fill="#fff"/><rect x="96.0" y="312.0" width="152.0" height="80" rx="14" fill="#fff"/><rect x="264.0" y="312.0" width="152.0" height="80" rx="14" fill="#06213b"/><path d="M306.0 350.0L330.0 374.0L374.0 330.0" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>Стройучёт</div>
-  <button class="orgbox" id="orgBtn" title="Изменить название организации"></button>
   <nav id="nav"></nav><div class="who"><span id="dot" class="dot${live ? ' on' : ''}"></span>${esc(user.email)}</div></aside>
   <main class="main"><div class="top"><div><h1 id="ttl"></h1><div class="orgm" id="orgm"></div></div><div class="row"><select id="proj" aria-label="Проект"></select>
-  <button class="p" id="addOp">${ic('plus')}Операция</button><button class="g" id="thm" aria-label="Тема">${ic('theme')}</button><button class="g" id="out" title="Выйти" aria-label="Выйти">${ic('out')}</button></div></div>
+  <button class="g" id="thm" aria-label="Тема">${ic('theme')}</button><button class="g" id="out" title="Выйти" aria-label="Выйти">${ic('out')}</button></div></div>
   <div id="view"></div></main></div>`;
-  $('#addOp').onclick = () => tab === 'pay' ? payDialog() : tab === 'staff' ? staffDialog() : tab === 'piece' ? logDialog() : tab === 'att' ? attFill() : opDialog();
   $('#out').onclick = () => db.auth.signOut();
   $('#thm').onclick = cycleTheme; applyTheme();
   if (MX) $('#out').style.display = 'none';
   $('#proj').onchange = e => { cur = e.target.value; render(); };
-  $('#nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; armed = ''; render(); if (tab === 'team') loadTeam(); } };
+  $('#nav').onclick = e => {
+    const action = e.target.closest('[data-menu-action]');
+    if (action) { if (action.dataset.menuAction === 'orgSettings') orgDialog(); return; }
+    const b = e.target.closest('[data-tab]');
+    if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; menuOpen = b.dataset.group || menuOpen; armed = ''; render(); if (tab === 'team') loadTeam(); return; }
+    const g = e.target.closest('[data-menu-group]');
+    if (g) { const id = g.dataset.menuGroup; const cfg = MENU_GROUPS.find(x => x.id === id); if (cfg && cfg.direct) { tab = cfg.direct; menuOpen = id; render(); return; } menuOpen = menuOpen === id ? '' : id; renderNav(); }
+  };
   $('#view').onclick = e => tab === 'team' ? teamClick(e) : viewClick(e); $('#view').onchange = e => tab === 'team' ? teamChange(e) : filt(e); $('#view').oninput = e => { if (e.target.id === 'fq' || e.target.id === 'wks') filt(e); };
   $('#view').addEventListener('scroll', e => {            // событие scroll не всплывает: ловим на стадии перехвата
     const t = e.target; if (!(t && t.classList && t.classList.contains('attwrap'))) return;
     ATTX = t.scrollLeft; clearTimeout(attxT);
     attxT = setTimeout(() => { try { localStorage.setItem('su-attx', String(Math.round(ATTX))); } catch (e2) {} }, 200);
   }, true);
-  $('#orgBtn').onclick = orgDialog; paintOrg();
+  paintOrg();
 }
 
-const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki};
+function vPlanned(tabKey) {
+  const title = TAB_LABELS[tabKey] || 'Раздел';
+  const descriptions = {
+    order:'Здесь будет реестр уже оформленных заказов поставщикам: номер, дата, поставщик, состав, сумма, проект, адрес и статус получения. При приёмке материалы будут попадать в остатки.',
+    houses:'Здесь будет общий список адресов объектов. Используем существующую таблицу houses и сохраним связи с проектами, сделками и выработкой.',
+    projectDocs:'Здесь будут ссылки на облачные документы с привязкой к проекту и адресу объекта. Загрузку и синхронизацию с Яндекс Диском подключим отдельным этапом.',
+    photos:'Здесь будет лента фотоотчётов по проектам и адресам. На первом этапе подготовим структуру и карточки фото, интеграцию с Яндекс Диском добавим позже.',
+    notes:'Здесь будут заметки по проектам и отдельным адресам объектов.'
+  };
+  return `<div class="card empty" style="padding:28px"><div style="font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px">${esc(title)}</div><div style="max-width:620px;margin:auto">${esc(descriptions[tabKey] || 'Раздел будет добавлен на следующем этапе.')}</div><div class="tag" style="margin-top:14px">Раздел включён в новую структуру. Функциональность добавим следующим шагом.</div></div>`;
+}
+const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:()=>vPlanned('order'), houses:()=>vPlanned('houses'), projectDocs:()=>vPlanned('projectDocs'), photos:()=>vPlanned('photos'), notes:()=>vPlanned('notes')};
+
+function renderNav() {
+  const nav = $('#nav'); if (!nav) return;
+  const due = calDue();
+  const groupHtml = g => {
+    if (g.owner && !(ACC && ACC.is_owner)) return '';
+    if (g.direct) {
+      if (!tabAllowed(g.direct)) return '';
+      return `<div class="nav-group direct"><button class="nav-group-btn ${tab === g.direct ? 'active' : ''}" data-menu-group="${g.id}">${ic(g.icon)}<span>${g.label}</span>${g.id === 'calendar' && due ? `<b class="nb">${due}</b>` : ''}</button></div>`;
+    }
+    const tabs = visibleMenuTabs(g.tabs || []); if (!tabs.length) return '';
+    const active = tabs.includes(tab), open = menuOpen === g.id || (active && !menuOpen);
+    const items = tabs.map(k => k === 'orgSettings'
+      ? `<button data-menu-action="orgSettings">${ic('theme')}<span>Настройки организации</span></button>`
+      : `<button data-tab="${k}" data-group="${g.id}" ${tab === k ? 'aria-current="page"' : ''}>${ic(k === 'order' ? 'order' : k === 'houses' ? 'house' : k === 'projectDocs' ? 'docs' : k === 'photos' ? 'photos' : k === 'notes' ? 'notes' : k === 'team' ? 'staff' : k)}<span>${TAB_LABELS[k]}</span></button>`).join('');
+    return `<div class="nav-group ${open ? 'open' : ''} ${active ? 'has-active' : ''}"><button class="nav-group-btn" data-menu-group="${g.id}">${ic(g.icon)}<span>${g.label}</span><b class="nav-chevron">${open ? '−' : '+'}</b></button><div class="nav-submenu">${items}</div></div>`;
+  };
+  const desktop = MENU_GROUPS.filter(g => g.id !== 'help').map(groupHtml).join('') + groupHtml({id:'help',label:'Справка',icon:'wiki',direct:'wiki'});
+  const mobilePrimary = MENU_GROUPS.filter(g => g.mobile).map(groupHtml).join('');
+  const moreTabs = `<button data-tab="wiki" data-group="more" ${tab === 'wiki' ? 'aria-current="page"' : ''}>${ic('wiki')}<span>Справка</span></button>` + ((ACC && ACC.is_owner) ? `<div class="nav-admin-label">Администрирование</div><button data-tab="team" data-group="more" ${tab === 'team' ? 'aria-current="page"' : ''}>${ic('staff')}<span>Команда и права</span></button><button data-menu-action="orgSettings">${ic('theme')}<span>Настройки организации</span></button>` : '');
+  const more = `<div class="nav-group nav-more ${['wiki','team'].includes(tab) ? 'has-active' : ''} ${menuOpen === 'more' ? 'open' : ''}"><button class="nav-group-btn" data-menu-group="more">${ic('more')}<span>Ещё</span></button><div class="nav-submenu">${moreTabs}</div></div>`;
+  nav.innerHTML = `<div class="nav-desktop">${desktop}</div><div class="nav-mobile">${mobilePrimary}${more}</div>`;
+}
+
 
 function applyRo() {            // кнопки без права скрываем (на сервере право всё равно проверяется)
   const sec = tab === 'stock' ? 'log' : TAB_SEC[tab], v = $('#view');
@@ -566,15 +658,13 @@ function render() {
   $('#proj').innerHTML = '<option value="all">Все проекты</option>' + S.projects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   $('#proj').value = cur;
   $('#catList').innerHTML = cats().map(c => `<option value="${esc(c)}">`).join('');
-  const nd = calDue();
-  const vt = visTabs(); if (!vt.some(t => t[0] === tab)) tab = vt.length ? vt[0][0] : 'wiki';
-  $('#nav').innerHTML = vt.map(([k, t]) => `<button data-tab="${k}" ${k === tab ? 'aria-current="page"' : ''}>${ic(k)}${t}${k === 'calendar' && nd ? `<b class="nb">${nd}</b>` : ''}</button>`).join('');
-  $('#ttl').textContent = vt.find(t => t[0] === tab)[1];
-  const ab = $('#addOp'); if (ab) {
-    ab.innerHTML = ic('plus') + ({pay:'Выплата', staff:'Сотрудник', piece:'Выработка', att:'По графику'}[tab] || 'Операция');
-    const okAdd = tab === 'pay' ? can('pay', 'create') : tab === 'staff' ? can('staff', 'create') : tab === 'piece' ? can('piece', 'create') : tab === 'att' ? can('att', 'create') : (tab === 'team' || tab === 'wiki') ? false : can('log', 'create');
-    ab.style.display = okAdd ? '' : 'none';
+  if (!tabAllowed(tab) || !VIEWS[tab]) {
+    const available = MENU_GROUPS.flatMap(g => g.tabs || (g.direct ? [g.direct] : [])).filter(tabAllowed);
+    tab = available[0] || 'wiki';
   }
+  const title = TAB_LABELS[tab] || 'Стройучёт';
+  renderNav();
+  $('#ttl').textContent = title;
   const aw0 = document.querySelector('#view .attwrap'); if (aw0) ATTX = aw0.scrollLeft;
   $('#view').innerHTML = VIEWS[tab]();
   labelCells();
@@ -680,7 +770,7 @@ function bar() {
   </select>
   <input id="ffrom" type="date" value="${F.from}" aria-label="С даты"><input id="fto" type="date" value="${F.to}" aria-label="По дату">
   <input id="fmon" type="month" aria-label="Месяц" title="Выбрать месяц">
-  <button data-act="reset">Сбросить</button><button data-act="share">Поделиться</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
+  <button data-act="addOperation" class="p">${ic('plus')}Операция</button><button data-act="reset">Сбросить</button><button data-act="share">Поделиться</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
 }
 
 function filt(e) {
@@ -1289,8 +1379,7 @@ function vWiki() {
 // =====================================================================
 const orgName = () => (ACC && ACC.org_name) || (user && user.user_metadata && user.user_metadata.org_name) || '';
 function paintOrg() {
-  const o = orgName(), b = $('#orgBtn'), m = $('#orgm');
-  if (b) { b.className = 'orgbox' + (o ? '' : ' empty'); b.innerHTML = `<small>Организация</small><b>${o ? esc(o) : 'Указать название'}</b>`; }
+  const o = orgName(), m = $('#orgm');
   if (m) m.textContent = o;
   document.title = o ? o + ' · Стройучёт' : 'Стройучёт';
 }
@@ -2280,6 +2369,7 @@ async function viewClick(e) {
   if (D.act === 'attPrev') { ATTM.m--; if (ATTM.m < 0) { ATTM.m = 11; ATTM.y--; } return render(); }
   if (D.act === 'attNext') { ATTM.m++; if (ATTM.m > 11) { ATTM.m = 0; ATTM.y++; } return render(); }
   if (D.act === 'attFill') return attFill();
+  if (D.act === 'addOperation') return opDialog();
   if (D.act === 'addHouse') return houseDialog();
   if (D.act === 'addScope') return scopeDialog();
   if (D.wk) { WK = D.wk; WKQ = ''; const si = $('#wks'); if (si) si.value = ''; window.scrollTo(0, 0); return render(); }
