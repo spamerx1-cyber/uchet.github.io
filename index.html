@@ -427,8 +427,8 @@ let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], event
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
-let F = {q:'', cat:'', pay:'', from:'', to:'', sup:'', supMode:'any'};
-const matches = e => { const i = item(e.item_id); if (F.cat && i.category !== F.cat) return false;
+let F = {q:'', cat:'', pay:'', from:'', to:'', sup:'', supMode:'any', house:''};
+const matches = e => { const i = item(e.item_id); if (F.house && e.house_id !== F.house) return false; if (F.cat && i.category !== F.cat) return false;
   if (F.pay && (e.kind !== 'buy' || (e.payment || 'none') !== F.pay)) return false;
   if (F.sup) { if (e.kind !== 'buy') return false;   // поставщик есть только у закупки
     const sid = e.supplier_id || '';
@@ -876,6 +876,7 @@ function bar() {
   <select id="fcat" aria-label="Категория"><option value="">Все категории</option>${cats().map(c => `<option ${c === F.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
   <select id="fpay" aria-label="Оплата"><option value="">Любая оплата</option>${Object.entries(PAY).map(([k, t]) => `<option value="${k}" ${k === F.pay ? 'selected' : ''}>${t}</option>`).join('')}<option value="none" ${F.pay === 'none' ? 'selected' : ''}>Способ не указан</option></select>
   <select id="fsup" aria-label="Поставщик"><option value="">Все поставщики</option>${S.suppliers.map(s => `<option value="${s.id}" ${s.id === F.sup ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="__none" ${F.sup === '__none' ? 'selected' : ''}>Без поставщика</option></select>
+  <select id="fhouse" aria-label="Адрес объекта"><option value="">Все адреса</option>${S.houses.filter(h=>cur==='all'||h.project_id===cur).map(h=>`<option value="${h.id}" ${F.house===h.id?'selected':''}>${esc(pname(h.project_id))} · ${esc(h.address)}</option>`).join('')}</select>
   <select id="fsupm" aria-label="Как учитывать поставщика" ${F.sup ? '' : 'disabled'} title="Что именно показывать при выбранном поставщике">
     <option value="any" ${F.supMode === 'any' ? 'selected' : ''}>Позиции этого поставщика</option>
     <option value="bal" ${F.supMode === 'bal' ? 'selected' : ''}>Остаток от него</option>
@@ -905,6 +906,7 @@ function filt(e) {
   else if (t.id === 'fpay') F.pay = t.value;
   else if (t.id === 'fsup') F.sup = t.value;
   else if (t.id === 'fsupm') F.supMode = t.value;
+  else if (t.id === 'fhouse') F.house = t.value;
   else if (t.id === 'cKindSel') calKind = t.value;
   else if (t.id === 'ffrom' || t.id === 'fto') { F[t.id === 'ffrom' ? 'from' : 'to'] = t.value; $('#fmon').value = ''; }
   else if (t.id === 'fmon' && t.value) {
@@ -955,7 +957,7 @@ function vStock() {
   const byPay = {}; list.forEach(e => { if (e.kind === 'buy') { const k = e.payment || 'none'; byPay[k] = (byPay[k] || 0) + cost(e); } });
   const payLine = Object.keys(byPay).length ? `<div class="paybar">${Object.entries(byPay).map(([k, v]) => `<span class="chip2"><b>${money(v)}</b> ${esc(k === 'none' ? 'Способ не указан' : PAY[k])}</span>`).join('')}</div>` : '';
   const recent = list.slice(0, 7).map(e => { const i = item(e.item_id);
-    return `<li><b>${esc(i.name)}</b><span>${isIn(e.kind) ? '+' : '−'}${fmt(e.qty)} ${esc(i.unit)}</span><div class="tag">${dfmt(e.date)}, ${esc(pname(e.project_id))}</div></li>`; }).join('');
+    return `<li><b>${esc(i.name)}</b><span>${isIn(e.kind) ? '+' : '−'}${fmt(e.qty)} ${esc(i.unit)}</span><div class="tag">${dfmt(e.date)}, ${esc(pname(e.project_id))}${e.house_id ? ' · ' + esc((houseOf(e.house_id)||{}).address||'') : ''}</div></li>`; }).join('');
   if (!rows.length) return bar() + hero + payLine + '<div class="card empty">Ничего не найдено. Измените фильтры или внесите операцию.</div>';
   return bar() + hero + payLine + `<div class="split"><div class="card"><table><thead><tr><th>Позиция</th><th>Остаток от прихода</th><th class="n">Остаток</th><th class="n">Сумма${F.from || F.to ? ' за период' : ''}</th></tr></thead><tbody>` +
     rows.map(({i, b, u, left, s}) => {
@@ -970,10 +972,10 @@ function vStock() {
 function vLog() {
   const list = ops();
   if (!list.length) return bar() + '<div class="card empty">Операций нет.</div>';
-  return bar() + `<div class="card"><table><thead><tr><th>Дата</th><th>Что</th><th>Проект</th><th class="n">Количество</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
+  return bar() + `<div class="card"><table><thead><tr><th>Дата</th><th>Что</th><th>Проект / адрес</th><th class="n">Количество</th><th class="n">Сумма</th><th></th></tr></thead><tbody>` +
     list.slice(0, 300).map(e => { const i = item(e.item_id);
       return `<tr><td>${esc(dfmt(e.date))}</td><td>${esc(i.name)}<div class="tag">${KIND[e.kind]}${e.kind === 'buy' && e.payment ? ' · ' + PAY[e.payment] : ''}${supName(e) ? ', ' + esc(supName(e)) : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
-      <td>${esc(pname(e.project_id))}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}${packText(i, e.qty) ? `<div class="tag">${esc(packText(i, e.qty))}</div>` : ''}</td><td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td>
+      <td>${esc(pname(e.project_id))}${e.house_id?`<div class="tag">${esc((houseOf(e.house_id)||{}).address||'Адрес удалён')}</div>`:''}</td><td class="n">${fmt(e.qty)} ${esc(i.unit)}${packText(i, e.qty) ? `<div class="tag">${esc(packText(i, e.qty))}</div>` : ''}</td><td class="n">${e.kind === 'buy' ? money(cost(e)) : '—'}</td>
       <td style="white-space:nowrap">${e.link_id ? '' : editBtn('entries:' + e.id)}${delBtn('entries:' + e.id)}</td></tr>`; }).join('') +
     `</tbody></table></div>${list.length > 300 ? '<p class="tag">Показаны первые 300 записей. Сузьте фильтры, чтобы увидеть остальные.</p>' : ''}`;
 }
@@ -2532,6 +2534,7 @@ function opDialog(ed, preset = null) {
   d.innerHTML = `<h2>${ed ? 'Изменить операцию' : 'Новая операция'}</h2>` +
   (ed ? '' : `<div class="seg">${[['buy', 'Закупка'], ['use', 'Списание'], ['move', 'Перенос']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`) +
   `<label id="lP">Проект</label><select id="oP">${popt(pv)}</select>
+  <div id="houseF" style="display:none"><label>Адрес объекта (для учёта расхода)</label><select id="oHouse"><option value="">Без привязки к адресу</option>${S.houses.filter(h=>h.project_id===pv).map(h=>`<option value="${h.id}" ${ed&&ed.house_id===h.id?'selected':''}>${esc(h.address)}</option>`).join('')}</select><p class="tag">Привязка нужна для аналитики расходов по адресу. Остатки материалов по-прежнему учитываются на уровне проекта.</p></div>
   <div id="mvF" style="display:none"><label>В проект</label><select id="oT">${popt(other)}</select></div>
   <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}" ${(ed && ed.item_id === i.id) || (!ed && preset && preset.item_id === i.id) ? 'selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
   <label id="lQ">Количество</label><div class="qrow"><input id="oQ" type="number" min="0" step="any" inputmode="decimal"><select id="oQU" aria-label="Единица количества"></select></div>
@@ -2561,10 +2564,11 @@ function opDialog(ed, preset = null) {
     sel.value = pk ? (mode || (kind === 'buy' ? 'pack' : 'unit')) : 'unit';
     labels();
   };
-  const sync = () => { $('#buyF').style.display = kind === 'buy' ? '' : 'none'; $('#mvF').style.display = kind === 'move' ? '' : 'none'; $('#lP').textContent = kind === 'move' ? 'Из проекта' : 'Проект'; };
+  const sync = () => { $('#buyF').style.display = kind === 'buy' ? '' : 'none'; $('#mvF').style.display = kind === 'move' ? '' : 'none'; $('#houseF').style.display = kind === 'use' ? '' : 'none'; $('#lP').textContent = kind === 'move' ? 'Из проекта' : 'Проект'; };
 
   d.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; d.querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); sync(); refresh(); });
   sync();
+  $('#oP').onchange = () => { const old=$('#oHouse').value; $('#oHouse').innerHTML='<option value="">Без привязки к адресу</option>'+S.houses.filter(h=>h.project_id===$('#oP').value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join(''); if(S.houses.some(h=>h.id===old&&h.project_id===$('#oP').value)) $('#oHouse').value=old; };
   if (ed) {
     const it = itemOf(), pk = packed(), r = pk ? ed.qty / it.pack_size : 0;
     refresh(pk && Math.abs(r - Math.round(r)) < 1e-9 ? 'pack' : 'unit');
@@ -2581,7 +2585,9 @@ function opDialog(ed, preset = null) {
     const from = $('#oP').value, to = $('#oT').value, item_id = $('#oI').value;
     if (kind === 'move' && (from === to || !to)) return err('Выберите два разных проекта.');
     const k = factor(), qtyU = r4(qty * k), priceU = kind === 'buy' ? Math.round(price / k * 1e8) / 1e8 : 0;
-    const base = {item_id, qty:qtyU, date:$('#oD').value || today(), note:$('#oN').value.trim()};
+    const house_id = kind === 'use' ? ($('#oHouse').value || null) : null;
+    if (house_id && !S.houses.some(h=>h.id===house_id && h.project_id===from)) return err('Выбранный адрес не относится к этому проекту.');
+    const base = {item_id, qty:qtyU, date:$('#oD').value || today(), note:$('#oN').value.trim(), house_id};
     if (!ed && (kind === 'use' || kind === 'move')) {
       const bal = S.entries.filter(x => x.project_id === from && x.item_id === item_id).reduce((s, x) => s + (isIn(x.kind) ? +x.qty : -x.qty), 0);
       if (qtyU > bal + 1e-9 && !confirm('На проекте остаток ' + fmt(bal) + ' ' + itemOf().unit + ', а вы списываете ' + fmt(qtyU) + '. Остаток станет отрицательным. Продолжить?')) return;
@@ -2631,7 +2637,7 @@ function exportXlsx() {
   const log = list.map(e => {
     const i = item(e.item_id), ps = +i.pack_size, pk = ps > 0 && !!i.pack_name;
     return {
-      'Дата': e.date, 'Операция': KIND[e.kind], 'Проект': pname(e.project_id),
+      'Дата': e.date, 'Операция': KIND[e.kind], 'Проект': pname(e.project_id), 'Адрес': e.house_id ? ((houseOf(e.house_id)||{}).address||'') : '',
       'Позиция': i.name, 'Категория': i.category || '',
       'Количество': +e.qty, 'Ед.': i.unit,
       'Упаковка': pk ? i.pack_name : '',
@@ -2785,8 +2791,8 @@ async function viewClick(e) {
   if (D.act === 'export') return exportXlsx();
   if (D.act === 'share') { SHARE_NEXT = true; return exportXlsx(); }
   if (D.act === 'reset') {
-    ['fq', 'fcat', 'fpay', 'fsup', 'fsupm', 'ffrom', 'fto', 'fmon'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
-    F = {q:'', cat:'', pay:'', from:'', to:'', sup:'', supMode:'any'}; return render();
+    ['fq', 'fcat', 'fpay', 'fsup', 'fsupm', 'fhouse', 'ffrom', 'fto', 'fmon'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
+    F = {q:'', cat:'', pay:'', from:'', to:'', sup:'', supMode:'any', house:''}; return render();
   }
   if (D.act === 'addItem') return itemDialog();
   if (D.act === 'addSup') return supplierDialog();
