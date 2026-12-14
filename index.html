@@ -354,6 +354,8 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 
 .stock-actions{margin-top:6px;gap:4px;justify-content:flex-end;flex-wrap:wrap}.stock-actions button{font-size:11px;padding:4px 7px;min-height:28px}.notes-grid,.photos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.note-card,.photo-card{padding:14px;min-width:0}.note-card h3{margin:0 0 6px}.note-card p,.photo-body p{white-space:pre-wrap;overflow-wrap:anywhere}.photo-card{overflow:hidden;padding:0}.photo-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-body{padding:12px}.photo-body p{margin:8px 0}.card.empty{padding:22px}
 @media(max-width:760px){.stock-actions{justify-content:flex-start}.stock-actions button{font-size:10px;padding:3px 6px}.notes-grid,.photos-grid{grid-template-columns:1fr}}
+
+.photo-album{display:block;text-align:left;width:100%;padding:0;overflow:hidden;cursor:pointer;color:var(--ink)}.photo-album img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-album .photo-body{padding:12px}.album-open{display:inline-block;margin-top:8px;color:var(--acc);font-weight:700}.album-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.album-head h2{margin:0 0 5px}.album-view{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.album-view>img{max-width:calc(100% - 88px);width:auto;height:min(56dvh,560px);object-fit:contain;margin:auto}.album-view>button{font-size:28px;min-width:36px;min-height:44px}.album-caption p{white-space:pre-wrap}.album-thumbs{display:flex;gap:7px;overflow-x:auto;padding:8px 0}.album-thumbs button{padding:2px;flex:0 0 64px;border:2px solid transparent}.album-thumbs button.selected{border-color:var(--acc)}.album-thumbs img{width:60px;height:54px;object-fit:cover;display:block}@media(max-width:600px){.album-view>img{height:48dvh}.album-head{align-items:center}}
 </style>
 </head>
 <body>
@@ -638,9 +640,23 @@ function vNotes() {
   (rows.length?`<div class="grid notes-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card note-card"><h3>${esc(x.title||'Без заголовка')}</h3><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.updated_at.slice(0,10))}</div><p>${esc(x.body).replace(/\n/g,'<br>')}</p><div class="row">${editBtn('project_notes:'+x.id)}${delBtn('project_notes:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Заметки по проектам и отдельным адресам будут храниться здесь.</div>');
 }
 function vPhotos() {
-  const rows=S.projectPhotos.filter(x=>cur==='all'||x.project_id===cur);
-  return `<div class="fbar">${projectSelector(cur,true)}<button data-act="checkYandex">Проверить Яндекс Диск</button><button data-act="createYandexFolder">Создать папку проекта</button><button class="p" data-act="uploadProjectPhoto">Загрузить фото</button><button data-act="addProjectPhoto">Добавить по ссылке</button></div>`+
-  (rows.length?`<div class="grid photos-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card photo-card"><a href="${esc(x.photo_url)}" target="_blank" rel="noopener"><img src="${esc(x.photo_url)}" alt="${esc(x.title||'Фотоотчёт')}" loading="lazy"></a><div class="photo-body"><b>${esc(x.title||'Фотоотчёт')}</b><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.taken_at)}</div><p>${esc(x.caption)}</p>${delBtn('project_photos:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Пока нет фотоотчётов. На этом этапе можно добавлять ссылки на изображения; загрузку и синхронизацию с Яндекс Диском подключим позже.</div>');
+  const rows=S.projectPhotos.filter(x=>(cur==='all'||x.project_id===cur)&&x.house_id);
+  const albums=new Map();
+  rows.forEach(x=>{const key=x.project_id+'|'+x.house_id;if(!albums.has(key))albums.set(key,[]);albums.get(key).push(x);});
+  const cards=[...albums.entries()].map(([key,items])=>{const first=items[0],h=S.houses.find(z=>z.id===first.house_id);if(!h)return '';items.sort((a,b)=>(b.taken_at||'').localeCompare(a.taken_at||''));return `<button class="card photo-album" data-open-album="${esc(key)}"><img src="${esc(items[0].photo_url)}" alt="Обложка альбома" loading="lazy"><div class="photo-body"><b>${esc(pname(first.project_id))} · ${esc(h.address)}</b><div class="tag">${items.length} ${items.length===1?'фотография':items.length<5?'фотографии':'фотографий'} · ${dfmt(items[items.length-1].taken_at)} — ${dfmt(items[0].taken_at)}</div><span class="album-open">Открыть альбом →</span></div></button>`;}).join('');
+  const noAddress= S.projectPhotos.filter(x=>(cur==='all'||x.project_id===cur)&&!x.house_id);
+  return `<div class="fbar">${projectSelector(cur,true)}<button data-act="checkYandex">Проверить Яндекс Диск</button><button class="p" data-act="uploadProjectPhoto">Загрузить фото</button><button data-act="addProjectPhoto">Добавить по ссылке</button></div>`+
+  (cards.trim()?`<div class="grid photos-grid">${cards}</div>`:'<div class="card empty">Альбомов пока нет. Выберите проект и адрес при загрузке фотографий — приложение создаст альбом автоматически.</div>')+
+  (noAddress.length?`<div class="card" style="margin-top:14px"><b>Фотографии без адреса</b><p class="tag">Эти старые записи нельзя автоматически отнести к альбому. Добавьте их заново с указанием адреса.</p></div>`:'');
+}
+function openPhotoAlbum(key) {
+  const [projectId,houseId]=key.split('|');
+  const items=S.projectPhotos.filter(x=>x.project_id===projectId&&x.house_id===houseId).sort((a,b)=>(a.taken_at||'').localeCompare(b.taken_at||''));
+  const h=S.houses.find(x=>x.id===houseId);if(!items.length||!h)return;
+  const d=$('#dlg');let index=items.length-1;
+  const draw=()=>{const x=items[index];d.innerHTML=`<div class="album-head"><div><h2>${esc(pname(projectId))} · ${esc(h.address)}</h2><div class="tag">Фото ${index+1} из ${items.length} · ${dfmt(x.taken_at)}</div></div><button id="albumClose">Закрыть</button></div><div class="album-view"><button id="albumPrev" aria-label="Предыдущее фото">‹</button><img src="${esc(x.photo_url)}" alt="${esc(x.title||'Фотоотчёт')}"><button id="albumNext" aria-label="Следующее фото">›</button></div><div class="album-caption"><b>${esc(x.title||'Фотоотчёт')}</b>${x.caption?`<p>${esc(x.caption)}</p>`:''}</div><div class="album-thumbs">${items.map((z,i)=>`<button data-album-index="${i}" class="${i===index?'selected':''}"><img src="${esc(z.photo_url)}" alt="Миниатюра" loading="lazy"></button>`).join('')}</div>`;
+    d.querySelector('#albumClose').onclick=()=>d.close();d.querySelector('#albumPrev').onclick=()=>{index=(index-1+items.length)%items.length;draw();};d.querySelector('#albumNext').onclick=()=>{index=(index+1)%items.length;draw();};d.querySelectorAll('[data-album-index]').forEach(b=>b.onclick=()=>{index=+b.dataset.albumIndex;draw();});};
+  draw();d.showModal();
 }
 const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:vOrders, houses:vHouses, projectDocs:vProjectDocs, photos:vPhotos, notes:vNotes};
 
@@ -2283,49 +2299,50 @@ function projectPhotoUploadDialog() {
   if (!S.projects.length) return toast('Сначала создайте проект.');
   const projectId = cur !== 'all' ? cur : S.projects[0].id;
   const d=$('#dlg');
-  d.innerHTML=`<h2>Загрузить фотоотчёт</h2>
+  d.innerHTML=`<h2>Загрузить фото в альбом</h2>
     <label>Проект</label><select id="ypProject">${S.projects.map(x=>`<option value="${x.id}" ${x.id===projectId?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
-    <label>Адрес объекта</label><select id="ypHouse"><option value="">Без привязки</option></select>
-    <label>Название фото</label><input id="ypTitle" placeholder="Например, Монтаж кабельной трассы">
+    <label>Адрес объекта</label><select id="ypHouse"><option value="">Выберите адрес…</option></select>
     <label>Дата съёмки</label><input id="ypDate" type="date" value="${today()}">
-    <label>Комментарий</label><textarea id="ypCaption" rows="3"></textarea>
-    <label>Фотография (JPG, PNG, WEBP, HEIC, до 25 МБ)</label><input id="ypFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment">
-    <p class="tag">Файл загрузится в папку проекта на Яндекс Диске. Для отображения фото в приложении будет создана ссылка просмотра.</p>
-    <p class="err" id="ypErr"></p><div class="foot"><button id="ypCancel">Отмена</button><button class="p" id="ypSave">Загрузить</button></div>`;
+    <label>Общий комментарий к загрузке (необязательно)</label><textarea id="ypCaption" rows="2" placeholder="Например, этап монтажа за сегодня"></textarea>
+    <label>Фотографии (можно выбрать несколько, до 25 МБ каждая)</label><input id="ypFile" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment">
+    <p class="tag">Все выбранные фотографии попадут в один альбом: папка проекта → папка адреса. Новые снимки будут добавляться туда же.</p>
+    <p class="err" id="ypErr"></p><div class="foot"><button id="ypCancel">Отмена</button><button class="p" id="ypSave">Загрузить фотографии</button></div>`;
   const project=d.querySelector('#ypProject'), house=d.querySelector('#ypHouse');
-  const fillHouses=()=>{house.innerHTML='<option value="">Без привязки</option>'+S.houses.filter(h=>h.project_id===project.value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('');};
+  const fillHouses=()=>{house.innerHTML='<option value="">Выберите адрес…</option>'+S.houses.filter(h=>h.project_id===project.value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('');};
   fillHouses(); project.onchange=fillHouses;
   d.querySelector('#ypCancel').onclick=()=>d.close();
   d.querySelector('#ypSave').onclick=async()=>{
-    const btn=d.querySelector('#ypSave'),err=d.querySelector('#ypErr'),file=d.querySelector('#ypFile').files[0];
+    const btn=d.querySelector('#ypSave'),err=d.querySelector('#ypErr'),files=Array.from(d.querySelector('#ypFile').files||[]);
     err.textContent='';
-    if(!file){err.textContent='Выберите фотографию.';return;}
-    if(file.size>25*1024*1024){err.textContent='Размер фотографии превышает 25 МБ.';return;}
-    btn.disabled=true;btn.textContent='Подготовка загрузки…';
+    if(!house.value){err.textContent='Выберите адрес объекта — фотографии всегда сохраняются в альбом конкретного адреса.';return;}
+    if(!files.length){err.textContent='Выберите хотя бы одну фотографию.';return;}
+    const tooBig=files.find(f=>f.size>25*1024*1024);if(tooBig){err.textContent=`Файл «${tooBig.name}» превышает 25 МБ.`;return;}
+    btn.disabled=true;let done=0;const date=d.querySelector('#ypDate').value||today(),caption=d.querySelector('#ypCaption').value.trim();
     try{
-      const args={action:'upload_url',project_id:project.value,house_id:house.value||null,file_name:file.name,mime_type:file.type||'image/jpeg',size:file.size};
-      const up=await db.functions.invoke('yandex-disk-check',{body:args});
-      if(up.error)throw new Error(up.error.message);
-      if(!up.data||!up.data.ok)throw new Error((up.data&&up.data.error)||'Не удалось подготовить загрузку.');
-      btn.textContent='Загружаем фото…';
-      const sent=await fetch(up.data.href,{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
-      if(!sent.ok)throw new Error('Яндекс отклонил загрузку файла (HTTP '+sent.status+').');
-      btn.textContent='Создаём ссылку…';
-      const pub=await db.functions.invoke('yandex-disk-check',{body:{action:'publish',project_id:project.value,house_id:house.value||null,path:up.data.path}});
-      if(pub.error)throw new Error(pub.error.message);
-      if(!pub.data||!pub.data.ok)throw new Error((pub.data&&pub.data.error)||'Фото загружено, но ссылку получить не удалось.');
-      const title=d.querySelector('#ypTitle').value.trim()||file.name;
-      const saved=await db.from('project_photos').insert({project_id:project.value,house_id:house.value||null,title,photo_url:pub.data.public_url,taken_at:d.querySelector('#ypDate').value||today(),caption:d.querySelector('#ypCaption').value.trim()});
-      if(saved.error)throw new Error('Фото уже на Диске, но запись в приложении не сохранена: '+saved.error.message);
-      d.close();await load();toast('Фото загружено на Яндекс Диск и добавлено в фотоотчёт.');
-    }catch(e){err.textContent=e.message||String(e);btn.disabled=false;btn.textContent='Повторить';}
+      btn.textContent='Создаём папки…';
+      const folder=await db.functions.invoke('yandex-disk-check',{body:{action:'create_project_folder',project_id:project.value,house_id:house.value}});
+      if(folder.error)throw new Error(folder.error.message);if(!folder.data||!folder.data.ok)throw new Error((folder.data&&folder.data.error)||'Не удалось создать папку проекта и адреса.');
+      for(const file of files){
+        btn.textContent=`Загружаем ${done+1} из ${files.length}…`;
+        const mime=file.type||(/\.png$/i.test(file.name)?'image/png':/\.webp$/i.test(file.name)?'image/webp':/\.heic$/i.test(file.name)?'image/heic':/\.heif$/i.test(file.name)?'image/heif':'image/jpeg');
+        const up=await db.functions.invoke('yandex-disk-check',{body:{action:'upload_url',project_id:project.value,house_id:house.value,file_name:file.name,mime_type:mime,size:file.size}});
+        if(up.error)throw new Error(up.error.message);if(!up.data||!up.data.ok)throw new Error((up.data&&up.data.error)||`Не удалось подготовить файл ${file.name}.`);
+        const sent=await fetch(up.data.href,{method:'PUT',headers:{'Content-Type':mime},body:file});if(!sent.ok)throw new Error(`Не удалось загрузить «${file.name}» (HTTP ${sent.status}).`);
+        const pub=await db.functions.invoke('yandex-disk-check',{body:{action:'publish',project_id:project.value,house_id:house.value,path:up.data.path}});
+        if(pub.error)throw new Error(pub.error.message);if(!pub.data||!pub.data.ok)throw new Error(`Файл «${file.name}» загружен, но получить ссылку просмотра не удалось: ${(pub.data&&pub.data.error)||'неизвестная ошибка'}`);
+        const saved=await db.from('project_photos').insert({project_id:project.value,house_id:house.value,title:file.name,photo_url:pub.data.public_url,taken_at:date,caption});
+        if(saved.error)throw new Error(`Файл «${file.name}» уже на Диске, но запись в фотоальбоме не сохранена: ${saved.error.message}`);
+        done++;
+      }
+      d.close();await load();toast(`Загружено фотографий: ${done}. Они собраны в альбом выбранного адреса.`);
+    }catch(e){err.textContent=(e.message||String(e))+ (done?` Успешно загружено: ${done} из ${files.length}.`:'');btn.disabled=false;btn.textContent='Продолжить загрузку';}
   };
   d.showModal();
 }
 function projectPhotoDialog() {
   const p=cur!=='all'?cur:(S.projects[0]||{}).id;
   moduleForm('Добавить фотоотчёт по ссылке',[...projectHouseFields(p,''),{key:'title',label:'Название',placeholder:'Например, Монтаж кабельной трассы'},{key:'photo_url',label:'Прямая ссылка на изображение',placeholder:'https://…'},{key:'taken_at',label:'Дата съёмки',type:'date',value:today()},{key:'caption',label:'Комментарий',type:'textarea',rows:3}],async v=>{
-    if(!v.project_id) return 'Выберите проект.';try{const u=new URL(v.photo_url);if(!['http:','https:'].includes(u.protocol))return 'Укажите корректную ссылку.';}catch(e){return 'Укажите прямую ссылку на изображение.';}
+    if(!v.project_id) return 'Выберите проект.';if(!v.house_id) return 'Выберите адрес объекта — фото должно входить в альбом адреса.';try{const u=new URL(v.photo_url);if(!['http:','https:'].includes(u.protocol))return 'Укажите корректную ссылку.';}catch(e){return 'Укажите прямую ссылку на изображение.';}
     if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
     const r=await db.from('project_photos').insert({project_id:v.project_id,house_id:v.house_id||null,title:v.title.trim(),photo_url:v.photo_url.trim(),taken_at:v.taken_at||today(),caption:v.caption.trim()});if(r.error)return r.error.message;await load();return null;
   });
@@ -2537,6 +2554,7 @@ async function viewClick(e) {
   if (D.act === 'addProjectDoc') return projectDocDialog();
   if (D.act === 'addProjectPhoto') return projectPhotoDialog();
   if (D.act === 'uploadProjectPhoto') return projectPhotoUploadDialog();
+  if (D.openAlbum) return openPhotoAlbum(D.openAlbum);
   if (D.act === 'createYandexFolder') return createYandexProjectFolder();
   if (D.act === 'checkYandex') {
     t.disabled = true; const old = t.textContent; t.textContent = 'Проверяем…';
