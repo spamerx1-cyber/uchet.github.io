@@ -2385,8 +2385,32 @@ function orderDialog() {
   $d('oiParse').onclick=()=>{
     parsed=parseSupplierInvoice($d('oiRaw').value);
     if(!parsed.length){$d('oiReview').innerHTML='<p class="err">Не удалось распознать строки. Проверьте текст документа или пришлите пример PDF для настройки формата.</p>';$d('oiSave').disabled=true;return;}
-    $d('oiReview').innerHTML=`<h3>Проверка и сопоставление (${parsed.length})</h3><p class="muted">Для каждой строки выберите позицию из каталога. Код и артикул из документа сохраняются в заказе.</p><div style="overflow-x:auto"><table><thead><tr><th>Товар из документа</th><th>Код / артикул</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>Позиция в каталоге</th></tr></thead><tbody>${parsed.map((x,i)=>{const exact=S.items.find(z=>z.name.trim().toLowerCase()===x.item_name.trim().toLowerCase());return `<tr><td>${esc(x.item_name)}</td><td>${esc(x.code)}${x.article?'<br>'+esc(x.article):''}</td><td>${fmt(x.qty)} ${esc(x.unit)}</td><td>${money(x.price)}</td><td>${money(x.sum||x.qty*x.price)}</td><td><select data-match="${i}"><option value="">— Выбрать позицию —</option>${S.items.map(z=>`<option value="${z.id}" ${exact&&exact.id===z.id?'selected':''}>${esc(z.name)} (${esc(z.unit||'')})</option>`).join('')}</select></td></tr>`;}).join('')}</tbody></table></div><p><b>Итого по распознанным строкам: ${money(parsed.reduce((a,x)=>a+(x.sum||x.qty*x.price),0))}</b></p>`;
+    $d('oiReview').innerHTML=`<h3>Проверка и сопоставление (${parsed.length})</h3><p class="muted">Для каждой строки выберите позицию из каталога. Код и артикул из документа сохраняются в заказе.</p><div style="overflow-x:auto"><table><thead><tr><th>Товар из документа</th><th>Код / артикул</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>Позиция в каталоге</th></tr></thead><tbody>${parsed.map((x,i)=>{const exact=S.items.find(z=>z.name.trim().toLowerCase()===x.item_name.trim().toLowerCase());return `<tr><td>${esc(x.item_name)}</td><td>${esc(x.code)}${x.article?'<br>'+esc(x.article):''}</td><td>${fmt(x.qty)} ${esc(x.unit)}</td><td>${money(x.price)}</td><td>${money(x.sum||x.qty*x.price)}</td><td><select data-match="${i}"><option value="">— Выбрать позицию —</option>${S.items.map(z=>`<option value="${z.id}" ${exact&&exact.id===z.id?'selected':''}>${esc(z.name)} (${esc(z.unit||'')})</option>`).join('')}</select><button type="button" class="g" data-create-item="${i}" style="margin-top:5px">＋ Создать позицию</button><div data-item-form="${i}" class="card" style="display:none;margin-top:8px;padding:10px;min-width:220px"><b>Новая позиция</b><label>Название</label><input data-new-name="${i}" value="${esc(x.item_name)}"><label>Тип</label><select data-new-kind="${i}">${Object.entries(ITEM_KINDS).map(([k,v])=>`<option value="${k}" ${k==='material'?'selected':''}>${esc(v)}</option>`).join('')}</select><label>Единица измерения</label><input data-new-unit="${i}" value="${esc(x.unit||'шт')}"><label>Категория</label><input data-new-category="${i}" list="catList"><label>Минимальный остаток</label><input data-new-min="${i}" type="number" min="0" step="any" value="0"><label>Упаковка</label><input data-new-pack="${i}" placeholder="Например, бухта"><label>Количество в упаковке</label><input data-new-pack-size="${i}" type="number" min="0" step="any" value="0"><label>Минимум упаковок</label><input data-new-min-packs="${i}" type="number" min="0" step="any" value="0"><p class="err" data-new-error="${i}"></p><button type="button" class="p" data-save-item="${i}">Сохранить позицию</button></div></td></tr>`;}).join('')}</tbody></table></div><p><b>Итого по распознанным строкам: ${money(parsed.reduce((a,x)=>a+(x.sum||x.qty*x.price),0))}</b></p>`;
     $d('oiReview').querySelectorAll('[data-match]').forEach(sel=>sel.onchange=()=>{$d('oiSave').disabled=[...$d('oiReview').querySelectorAll('[data-match]')].some(x=>!x.value);});
+    $d('oiReview').querySelectorAll('[data-create-item]').forEach(btn=>btn.onclick=()=>{
+      const idx=+btn.dataset.createItem, box=$d('oiReview').querySelector(`[data-item-form="${idx}"]`);
+      box.style.display=box.style.display==='none'?'block':'none';
+    });
+    $d('oiReview').querySelectorAll('[data-save-item]').forEach(btn=>btn.onclick=async()=>{
+      const idx=+btn.dataset.saveItem, get=k=>$d('oiReview').querySelector(`[data-new-${k}="${idx}"]`), error=$d('oiReview').querySelector(`[data-new-error="${idx}"]`);
+      const name=get('name').value.trim(), unit=get('unit').value.trim()||'шт', kind=get('kind').value, category=get('category').value.trim();
+      const min_stock=+get('min').value||0, pack_name=get('pack').value.trim(), pack_size=+get('pack-size').value||0, min_packs=+get('min-packs').value||0;
+      error.textContent='';
+      if(!name){error.textContent='Укажите название позиции.';return;}
+      if(min_packs>0&&!(pack_size>0)){error.textContent='Для минимума в упаковках укажите количество в упаковке.';return;}
+      const duplicate=S.items.find(z=>z.name.trim().toLowerCase()===name.toLowerCase());
+      if(duplicate){const sel=$d('oiReview').querySelector(`[data-match="${idx}"]`);sel.value=duplicate.id;sel.dispatchEvent(new Event('change'));error.textContent='Такая позиция уже есть в каталоге — она выбрана.';return;}
+      btn.disabled=true;btn.textContent='Сохраняю…';
+      const row={name,kind,unit,category,min_stock,pack_name,pack_size,min_packs};
+      const {data,error:dbError}=await db.from('items').insert(row).select('*').single();
+      if(dbError){error.textContent=dbError.message;btn.disabled=false;btn.textContent='Сохранить позицию';return;}
+      await load();
+      const created=S.items.find(z=>z.id===data.id)||data, sel=$d('oiReview').querySelector(`[data-match="${idx}"]`);
+      if(![...sel.options].some(o=>o.value===created.id))sel.add(new Option(`${created.name} (${created.unit||''})`,created.id));
+      sel.value=created.id;sel.dispatchEvent(new Event('change'));
+      btn.textContent='Позиция создана и выбрана';btn.disabled=true;box.style.display='none';
+      toast('Позиция добавлена в каталог.');
+    });
     $d('oiSave').disabled=[...$d('oiReview').querySelectorAll('[data-match]')].some(x=>!x.value);
   };
   $d('oiSave').onclick=async()=>{
