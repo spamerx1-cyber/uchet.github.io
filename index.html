@@ -352,6 +352,8 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 }
 @media(min-width:761px){.side nav{overflow-y:auto;min-height:0}.nav-group-btn{min-height:42px}}
 
+.stock-actions{margin-top:6px;gap:4px;justify-content:flex-end;flex-wrap:wrap}.stock-actions button{font-size:11px;padding:4px 7px;min-height:28px}.notes-grid,.photos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.note-card,.photo-card{padding:14px;min-width:0}.note-card h3{margin:0 0 6px}.note-card p,.photo-body p{white-space:pre-wrap;overflow-wrap:anywhere}.photo-card{overflow:hidden;padding:0}.photo-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-body{padding:12px}.photo-body p{margin:8px 0}.card.empty{padding:22px}
+@media(max-width:760px){.stock-actions{justify-content:flex-start}.stock-actions button{font-size:10px;padding:3px 6px}.notes-grid,.photos-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -402,7 +404,7 @@ IC.team = IC.staff;
 
 // ---------- Организация, роли и права ----------
 let ACC = null, T = {members:[], roles:[], perms:[], invites:[], err:''};
-const SEC_LABELS = {stock:'Остатки', log:'Журнал операций', items:'Позиции', projects:'Проекты и дома', suppliers:'Поставщики', staff:'Сотрудники', att:'Табель', pay:'Выплаты', piece:'Сделка и выработка', calendar:'Календарь', docs:'Документация и фото', export:'Выгрузка в Excel', reports:'Отчёты монтажников'};
+const SEC_LABELS = {stock:'Остатки', log:'Заказы и журнал операций', items:'Позиции', projects:'Проекты и дома', suppliers:'Поставщики', staff:'Сотрудники', att:'Табель', pay:'Выплаты', piece:'Сделка и выработка', calendar:'Календарь', docs:'Документация и фото', export:'Выгрузка в Excel', reports:'Отчёты монтажников'};
 const SEC_ORDER = ['stock','log','items','projects','suppliers','staff','att','pay','piece','calendar','docs','export','reports'];
 const TAB_SEC = {order:'log',stock:'stock',log:'log',items:'items',projects:'projects',houses:'projects',projectDocs:'docs',photos:'docs',notes:'projects',suppliers:'suppliers',staff:'staff',att:'att',pay:'pay',piece:'piece',calendar:'calendar'};
 const can = (sec, act = 'view') => !!ACC && (ACC.is_owner || !!(ACC.permissions && ACC.permissions[sec] && ACC.permissions[sec][act]));
@@ -416,7 +418,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const fmt = n => (+n || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2});
 const money = n => fmt(n) + ' ₽';
 
-let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
+let db, user = null, S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', purchaseOrders:[], orderItems:[], projectNotes:[], projectDocs:[], projectPhotos:[], moduleErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}, tab = 'stock', cur = 'all', armed = '', live = false, chan = null, timer = null, mode = 'in';
 
 const pname = id => (S.projects.find(p => p.id === id) || {name:'—'}).name;
 const item = id => S.items.find(i => i.id === id) || {name:'—', unit:''};
@@ -489,7 +491,7 @@ async function fetchAll(table, orders) {
   }
 }
 async function load() {
-  const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr, docs] = await Promise.all([
+  const [p, i, e, sp, ev, emp, pay, att, scp, lgs, hsr, docs, ord, oi, pn, pd, ph] = await Promise.all([
     fetchAll('projects', [['created_at', true]]),
     fetchAll('items', [['name', true]]),
     fetchAll('entries', [['date', false], ['created_at', false]]),
@@ -501,7 +503,12 @@ async function load() {
     fetchAll('scope_items', [['created_at', true]]),
     fetchAll('work_logs', [['work_date', false]]),
     fetchAll('houses', [['created_at', true]]),
-    fetchAll('documents', [['created_at', false]])
+    fetchAll('documents', [['created_at', false]]),
+    fetchAll('purchase_orders', [['order_date', false]]),
+    fetchAll('purchase_order_items', [['created_at', true]]),
+    fetchAll('project_notes', [['updated_at', false]]),
+    fetchAll('project_docs', [['created_at', false]]),
+    fetchAll('project_photos', [['taken_at', false]])
   ]);
   const bad = p.error || i.error || e.error || sp.error;
   if (bad) return toast('Не удалось загрузить данные: ' + bad.message);
@@ -513,6 +520,9 @@ async function load() {
     payouts: pay.error ? [] : (pay.data || []),
     documents: docs.error ? [] : (docs.data || []),
     docsErr: docs.error ? docs.error.message : '',
+    purchaseOrders: ord.error ? [] : (ord.data || []), orderItems: oi.error ? [] : (oi.data || []),
+    projectNotes: pn.error ? [] : (pn.data || []), projectDocs: pd.error ? [] : (pd.data || []), projectPhotos: ph.error ? [] : (ph.data || []),
+    moduleErr: [ord,oi,pn,pd,ph].find(x => x.error)?.error?.message || '',
     hrErr: (emp.error || pay.error) ? (emp.error || pay.error).message : '',
     attendance: att.error ? [] : (att.data || []),
     scope: scp.error ? [] : (scp.data || []),
@@ -565,7 +575,7 @@ function renderNoOrg() {
   $('#noOut').onclick = () => db.auth.signOut();
 }
 function stop() { TM = {open:'', draft:null}; ACC = null; T = {members:[], roles:[], perms:[], invites:[], err:''}; if (chan) { db.removeChannel(chan); chan = null; } clearInterval(remTimer); remTimer = null;
-  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
+  S = {projects:[], items:[], entries:[], suppliers:[], events:[], evErr:'', employees:[], payouts:[], documents:[], docsErr:'', hrErr:'', purchaseOrders:[], orderItems:[], projectNotes:[], projectDocs:[], projectPhotos:[], moduleErr:'', attendance:[], scope:[], logs:[], pwErr:'', houses:[], hsErr:''}; live = false; }
 
 async function write(p) {
   const {error} = await p;
@@ -601,18 +611,38 @@ function renderShell() {
   paintOrg();
 }
 
-function vPlanned(tabKey) {
-  const title = TAB_LABELS[tabKey] || 'Раздел';
-  const descriptions = {
-    order:'Здесь будет реестр уже оформленных заказов поставщикам: номер, дата, поставщик, состав, сумма, проект, адрес и статус получения. При приёмке материалы будут попадать в остатки.',
-    houses:'Здесь будет общий список адресов объектов. Используем существующую таблицу houses и сохраним связи с проектами, сделками и выработкой.',
-    projectDocs:'Здесь будут ссылки на облачные документы с привязкой к проекту и адресу объекта. Загрузку и синхронизацию с Яндекс Диском подключим отдельным этапом.',
-    photos:'Здесь будет лента фотоотчётов по проектам и адресам. На первом этапе подготовим структуру и карточки фото, интеграцию с Яндекс Диском добавим позже.',
-    notes:'Здесь будут заметки по проектам и отдельным адресам объектов.'
-  };
-  return `<div class="card empty" style="padding:28px"><div style="font-size:18px;font-weight:800;color:var(--ink);margin-bottom:8px">${esc(title)}</div><div style="max-width:620px;margin:auto">${esc(descriptions[tabKey] || 'Раздел будет добавлен на следующем этапе.')}</div><div class="tag" style="margin-top:14px">Раздел включён в новую структуру. Функциональность добавим следующим шагом.</div></div>`;
+function projectSelector(id, includeAll=false) {
+  return `<select id="modProject" aria-label="Проект">${includeAll?'<option value="all">Все проекты</option>':''}${S.projects.map(p=>`<option value="${p.id}" ${p.id===id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
 }
-const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:()=>vPlanned('order'), houses:()=>vPlanned('houses'), projectDocs:()=>vPlanned('projectDocs'), photos:()=>vPlanned('photos'), notes:()=>vPlanned('notes')};
+const orderStatus = {ordered:'Оформлен',confirmed:'Подтверждён',partial:'Частично получен',received:'Получен',cancelled:'Отменён'};
+const orderSum = o => S.orderItems.filter(x=>x.order_id===o.id).reduce((a,x)=>a+(+x.qty||0)*(+x.price||0),0)+(+o.delivery_cost||0);
+function vHouses() {
+  const rows=S.houses.filter(h=>cur==='all'||h.project_id===cur);
+  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addHouse">Добавить адрес</button></div>`+
+  (rows.length?`<div class="card"><table><thead><tr><th>Адрес объекта</th><th>Проект</th><th>Статус</th><th>Примечание</th><th></th></tr></thead><tbody>${rows.map(h=>`<tr><td>${esc(h.address)}</td><td>${esc(pname(h.project_id))}</td><td>${esc(CUST[h.customer_status]||'В работе')}</td><td>${esc(h.note||'—')}</td><td>${editBtn('houses:'+h.id)}${delBtn('houses:'+h.id)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="card empty">Адресов пока нет. Добавьте адрес объекта — он будет связан с проектом, сделкой и выработкой.</div>');
+}
+function vOrders() {
+  const rows=S.purchaseOrders.filter(o=>cur==='all'||o.project_id===cur);
+  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addOrder">Создать заказ</button></div>`+
+  (S.moduleErr?`<p class="err">Не удалось загрузить часть новых разделов: ${esc(S.moduleErr)}</p>`:'')+
+  (rows.length?`<div class="card"><table><thead><tr><th>Заказ</th><th>Поставщик</th><th>Проект / адрес</th><th>Статус</th><th class="n">Сумма</th><th></th></tr></thead><tbody>${rows.map(o=>{const h=S.houses.find(x=>x.id===o.house_id);return `<tr><td><b>${esc(o.order_no||'Без номера')}</b><div class="tag">${dfmt(o.order_date)}</div></td><td>${esc(supName({supplier_id:o.supplier_id})||'—')}</td><td>${esc(pname(o.project_id))}<div class="tag">${esc(h?h.address:'')}</div></td><td><select data-order-status="${o.id}" ${o.status==='received'?'disabled':''}>${[['ordered','Оформлен'],['confirmed','Подтверждён'],['cancelled','Отменён']].map(([k,t])=>`<option value="${k}" ${o.status===k?'selected':''}>${t}</option>`).join('')}</select></td><td class="n">${money(orderSum(o))}</td><td><button data-order-view="${o.id}">Открыть</button>${o.status!=='received'&&o.status!=='cancelled'?`<button data-order-receive="${o.id}">Принять</button>`:''}${delBtn('purchase_orders:'+o.id)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card empty">Заказов пока нет. Здесь будут уже оформленные заказы поставщикам, отдельно от фактических складских остатков.</div>');
+}
+function vProjectDocs() {
+  const rows=S.projectDocs.filter(x=>cur==='all'||x.project_id===cur);
+  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addProjectDoc">Добавить ссылку на документ</button></div>`+
+  (rows.length?`<div class="card"><table><thead><tr><th>Документ</th><th>Проект / адрес</th><th>Тип</th><th>Дата</th><th></th></tr></thead><tbody>${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.note?`<div class="tag">${esc(x.note)}</div>`:''}</td><td>${esc(pname(x.project_id))}<div class="tag">${esc(h?h.address:'')}</div></td><td>${esc(x.kind)}</td><td>${dfmt(x.created_at.slice(0,10))}</td><td>${delBtn('project_docs:'+x.id)}</td></tr>`}).join('')}</tbody></table></div>`:'<div class="card empty">Добавляйте ссылки на договоры, сметы, планы и другие облачные документы. Прямую работу с Яндекс Диском подключим отдельным этапом.</div>');
+}
+function vNotes() {
+  const rows=S.projectNotes.filter(x=>cur==='all'||x.project_id===cur);
+  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addProjectNote">Добавить заметку</button></div>`+
+  (rows.length?`<div class="grid notes-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card note-card"><h3>${esc(x.title||'Без заголовка')}</h3><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.updated_at.slice(0,10))}</div><p>${esc(x.body).replace(/\n/g,'<br>')}</p><div class="row">${editBtn('project_notes:'+x.id)}${delBtn('project_notes:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Заметки по проектам и отдельным адресам будут храниться здесь.</div>');
+}
+function vPhotos() {
+  const rows=S.projectPhotos.filter(x=>cur==='all'||x.project_id===cur);
+  return `<div class="fbar">${projectSelector(cur,true)}<button class="p" data-act="addProjectPhoto">Добавить фото по ссылке</button></div>`+
+  (rows.length?`<div class="grid photos-grid">${rows.map(x=>{const h=S.houses.find(z=>z.id===x.house_id);return `<article class="card photo-card"><a href="${esc(x.photo_url)}" target="_blank" rel="noopener"><img src="${esc(x.photo_url)}" alt="${esc(x.title||'Фотоотчёт')}" loading="lazy"></a><div class="photo-body"><b>${esc(x.title||'Фотоотчёт')}</b><div class="tag">${esc(pname(x.project_id))}${h?' · '+esc(h.address):''} · ${dfmt(x.taken_at)}</div><p>${esc(x.caption)}</p>${delBtn('project_photos:'+x.id)}</div></article>`}).join('')}</div>`:'<div class="card empty">Пока нет фотоотчётов. На этом этапе можно добавлять ссылки на изображения; загрузку и синхронизацию с Яндекс Диском подключим позже.</div>');
+}
+const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:vOrders, houses:vHouses, projectDocs:vProjectDocs, photos:vPhotos, notes:vNotes};
 
 function renderNav() {
   const nav = $('#nav'); if (!nav) return;
@@ -770,15 +800,17 @@ function bar() {
   </select>
   <input id="ffrom" type="date" value="${F.from}" aria-label="С даты"><input id="fto" type="date" value="${F.to}" aria-label="По дату">
   <input id="fmon" type="month" aria-label="Месяц" title="Выбрать месяц">
-  <button data-act="addOperation" class="p">${ic('plus')}Операция</button><button data-act="reset">Сбросить</button><button data-act="share">Поделиться</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
+  <button data-act="reset">Сбросить</button><button data-act="share">Поделиться</button><button class="p" data-act="export">Выгрузить в Excel</button></div>`;
 }
 
 function filt(e) {
   const t = e.target;
   if (t.tagName === 'SELECT' && t.blur) t.blur();
+  if (t.dataset.orderStatus) return write(db.from('purchase_orders').update({status:t.value}).eq('id',t.dataset.orderStatus));
   if (t.id === 'atp') { ATTP = t.value; return render(); }
   if (t.id === 'wks') { WKQ = t.value; return render(); }
   if (t.id === 'pcp') { PCP = t.value; PCH = ''; return render(); }
+  if (t.id === 'modProject') { cur = t.value; return render(); }
   if (t.id === 'pch') { PCH = t.value; return render(); }
   if (t.id === 'pcs') { write(db.from('houses').update({customer_status:t.value, customer_paid_at:t.value === 'paid' ? today() : null}).eq('id', PCH)); return; }
   if (t.id === 'ppd') { write(db.from('houses').update({plan_days:+t.value || 0}).eq('id', PCH)); return; }
@@ -848,7 +880,7 @@ function vStock() {
       return `<tr><td>${esc(i.name)}<div class="tag">${ITEM_KINDS[i.kind] || 'Материал'}${i.category ? ' · ' + esc(i.category) : ''}</div></td>
       <td><div class="bar ${lw ? 'low' : ''}"><i style="width:${pct}%"></i></div><div class="tag">приход ${fmt(b)}, расход ${fmt(u)}</div></td>
       <td class="n"><b>${fmt(left)} ${esc(i.unit)}</b>${packText(i, left) ? `<div class="tag">${esc(packText(i, left))}</div>` : ''}${lw ? `<div><span class="chip">${left < effMin(i) ? 'ниже минимума' : 'на минимуме'} ${esc(minText(i))}</span></div>` : ''}</td>
-      <td class="n">${money(s)}</td></tr>`;
+      <td class="n">${money(s)}<div class="row stock-actions"><button data-op-kind="buy" data-item="${i.id}">Приход</button><button data-op-kind="use" data-item="${i.id}">Списание</button><button data-op-kind="move" data-item="${i.id}">Перенос</button></div></td></tr>`;
     }).join('') + `</tbody></table></div><aside class="recent card"><h3>Последние операции</h3><ul>${recent}</ul></aside></div>`;
 }
 
@@ -868,7 +900,7 @@ function vItems() {
   (S.items.length ? `<div class="card"><table><thead><tr><th>Название</th><th>Тип</th><th>Категория</th><th>Упаковка</th><th class="n">Минимум</th><th></th></tr></thead><tbody>` +
    S.items.map(i => `<tr><td>${esc(i.name)}</td><td>${ITEM_KINDS[i.kind] || 'Материал'}, ${esc(i.unit)}</td><td>${esc(i.category || '—')}</td>
    <td>${+i.pack_size > 0 ? `1 ${esc(packForms(i.pack_name)[0])} = ${fmt(i.pack_size)} ${esc(i.unit)}` : '—'}</td>
-   <td class="n">${esc(minText(i))}</td><td style="white-space:nowrap">${editBtn('items:' + i.id)}${delBtn('items:' + i.id)}</td></tr>`).join('') + `</tbody></table></div>` : '<div class="card empty">Добавьте материалы, инструменты и оборудование, которые вы закупаете.</div>');
+   <td class="n">${esc(minText(i))}</td><td style="white-space:nowrap">${editBtn('items:' + i.id)}${delBtn('items:' + i.id)}<div class="row stock-actions"><button data-op-kind="buy" data-item="${i.id}">Приход</button><button data-op-kind="use" data-item="${i.id}">Списание</button><button data-op-kind="move" data-item="${i.id}">Перенос</button></div></td></tr>`).join('') + `</tbody></table></div>` : '<div class="card empty">Добавьте материалы, инструменты и оборудование, которые вы закупаете.</div>');
 }
 
 function vSuppliers() {
@@ -1702,6 +1734,7 @@ function vPiece() {
 }
 
 function houseDialog(ed) {
+  if (!ed && cur !== 'all' && S.projects.some(p => p.id === cur)) PCP = cur;
   formDialog(ed ? 'Изменить дом' : 'Новый дом', [{k:'address', l:'Адрес дома (например, ул. Липовая, 12)'},
     {k:'customer_status', l:'Статус у заказчика', o:Object.entries(CUST)}, {k:'plan_days', l:'План, человеко-дней (необязательно)', t:'number'}, {k:'note', l:'Заметка'}],
     ed ? {...ed, plan_days:ed.plan_days || ''} : {customer_status:'work', plan_days:''}, async v => {
@@ -2170,11 +2203,88 @@ function editProject(p) {
   });
 }
 
-function opDialog(ed) {
+function moduleForm(title, fields, save) {
+  const d=$('#dlg');
+  d.innerHTML=`<h2>${title}</h2>`+fields.map(f=>`<label>${f.label}</label>${f.type==='textarea'?`<textarea data-mf="${f.key}" rows="${f.rows||4}" placeholder="${esc(f.placeholder||'')}">${esc(f.value||'')}</textarea>`:f.type==='select'?`<select data-mf="${f.key}">${f.options.map(o=>`<option value="${o[0]}" ${o[0]===f.value?'selected':''}>${esc(o[1])}</option>`).join('')}</select>`:`<input data-mf="${f.key}" type="${f.type||'text'}" value="${esc(f.value||'')}" placeholder="${esc(f.placeholder||'')}">`}`).join('')+`<p class="err" id="mfErr"></p><div class="foot"><button id="mfCancel">Отмена</button><button class="p" id="mfSave">Сохранить</button></div>`;
+  $('#mfCancel').onclick=()=>d.close();
+  const projField=d.querySelector('[data-mf=project_id]'), houseField=d.querySelector('[data-mf=house_id]');
+  if(projField&&houseField)projField.onchange=()=>{const old=houseField.value;houseField.innerHTML='<option value="">Без привязки</option>'+S.houses.filter(h=>h.project_id===projField.value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('');if(S.houses.some(h=>h.id===old&&h.project_id===projField.value))houseField.value=old;};
+  $('#mfSave').onclick=async()=>{const v={};d.querySelectorAll('[data-mf]').forEach(x=>v[x.dataset.mf]=x.value);$('#mfSave').disabled=true;const err=await save(v);if(err){$('#mfErr').textContent=err;$('#mfSave').disabled=false;}else d.close();};
+  d.showModal();
+}
+function projectHouseFields(projectId, houseId) {
+  return [{key:'project_id',label:'Проект',type:'select',value:projectId,options:S.projects.map(p=>[p.id,p.name])},
+    {key:'house_id',label:'Адрес объекта (необязательно)',type:'select',value:houseId||'',options:[['','Без привязки'],...S.houses.filter(h=>!projectId||h.project_id===projectId).map(h=>[h.id,h.address])]}];
+}
+function orderDialog() {
+  if(!S.projects.length)return toast('Сначала создайте проект.');
+  if(!S.suppliers.length)return toast('Сначала добавьте поставщика.');
+  const projectId=cur!=='all'?cur:S.projects[0].id;
+  moduleForm('Новый заказ поставщику',[
+    ...projectHouseFields(projectId,''),
+    {key:'supplier_id',label:'Поставщик',type:'select',value:S.suppliers[0].id,options:S.suppliers.map(x=>[x.id,x.name])},
+    {key:'order_no',label:'Номер заказа',placeholder:'Номер или обозначение'},
+    {key:'order_date',label:'Дата заказа',type:'date',value:today()},
+    {key:'status',label:'Статус',type:'select',value:'ordered',options:Object.entries(orderStatus).filter(([k])=>k!=='received'&&k!=='partial')},
+    {key:'delivery_cost',label:'Доставка, ₽',type:'number',value:'0'},
+    {key:'lines',label:'Состав заказа — по одной позиции на строку',type:'textarea',rows:7,placeholder:'Название | артикул | количество | цена за единицу | ед.\nКабель ВВГ | 12345 | 100 | 85 | м'},
+    {key:'note',label:'Комментарий',type:'textarea',rows:2}
+  ],async v=>{
+    if(!v.project_id||!v.supplier_id)return 'Выберите проект и поставщика.';
+    if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
+    const parsed=v.lines.split(/\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const a=line.split('|').map(x=>x.trim());const found=S.items.find(i=>i.name.toLowerCase()===String(a[0]||'').toLowerCase());return {item_id:found?.id||null,item_name:a[0]||'',sku:a[1]||'',qty:+(a[2]||0),price:+(a[3]||0),unit:a[4]||found?.unit||'шт'};});
+    if(!parsed.length||parsed.some(x=>!x.item_name||!(x.qty>0)||x.price<0))return 'Добавьте хотя бы одну строку: название | артикул | количество | цена | ед.';
+    if(parsed.some(x=>!x.item_id))return 'Для каждой позиции сначала добавьте соответствующий материал или инструмент в разделе «Позиции» (название должно совпадать).';
+    const {error}=await db.rpc('create_purchase_order',{_header:{project_id:v.project_id,house_id:v.house_id||null,supplier_id:v.supplier_id,order_no:v.order_no.trim(),order_date:v.order_date||today(),status:v.status,delivery_cost:+v.delivery_cost||0,note:v.note.trim()},_items:parsed});
+    if(error)return error.message;
+    await load();return null;
+  });
+}
+function orderDetail(id) {
+  const o=S.purchaseOrders.find(x=>x.id===id);if(!o)return;
+  const lines=S.orderItems.filter(x=>x.order_id===id);
+  const d=$('#dlg');d.innerHTML=`<h2>Заказ ${esc(o.order_no||'без номера')}</h2><p class="tag">${esc(supName({supplier_id:o.supplier_id})||'Поставщик')} · ${esc(pname(o.project_id))} · ${dfmt(o.order_date)}</p><p><b>Статус:</b> ${esc(orderStatus[o.status]||o.status)}</p><div class="card"><table><thead><tr><th>Позиция</th><th>Артикул</th><th class="n">Количество</th><th class="n">Цена</th><th class="n">Сумма</th></tr></thead><tbody>${lines.map(x=>`<tr><td>${esc(x.item_name)}</td><td>${esc(x.sku)}</td><td class="n">${fmt(x.qty)} ${esc(x.unit)}</td><td class="n">${money(x.price)}</td><td class="n">${money(x.qty*x.price)}</td></tr>`).join('')}</tbody></table></div><p><b>Доставка:</b> ${money(o.delivery_cost)} · <b>Итого:</b> ${money(orderSum(o))}</p><p>${esc(o.note)}</p><div class="foot"><button id="odClose">Закрыть</button>${o.status!=='received'&&o.status!=='cancelled'?'<button class="p" id="odReceive">Отметить полученным</button>':''}</div>`;
+  $('#odClose').onclick=()=>d.close();if($('#odReceive'))$('#odReceive').onclick=()=>{d.close();receiveOrder(id);};d.showModal();
+}
+async function receiveOrder(id) {
+  const o=S.purchaseOrders.find(x=>x.id===id);if(!o||o.status==='received')return;
+  if(!confirm('Добавить все позиции этого заказа в складские остатки?'))return;
+  const r=await db.rpc('receive_purchase_order',{_order_id:id});
+  if(r.error)return toast(r.error.message);
+  await load();toast('Заказ принят. Материалы добавлены в остатки.');
+}
+function projectNoteDialog(ed) {
+  const p=ed?ed.project_id:(cur!=='all'?cur:(S.projects[0]||{}).id);
+  moduleForm(ed?'Изменить заметку':'Новая заметка',[...projectHouseFields(p,ed?.house_id),{key:'title',label:'Заголовок',value:ed?.title||''},{key:'body',label:'Текст заметки',type:'textarea',rows:7,value:ed?.body||''}],async v=>{
+    if(!v.project_id||!v.title.trim())return 'Укажите проект и заголовок.';
+    if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
+    const row={project_id:v.project_id,house_id:v.house_id||null,title:v.title.trim(),body:v.body.trim(),updated_at:new Date().toISOString()};
+    const r=ed?await db.from('project_notes').update(row).eq('id',ed.id):await db.from('project_notes').insert(row);
+    if(r.error)return r.error.message;await load();return null;
+  });
+}
+function projectDocDialog() {
+  const p=cur!=='all'?cur:(S.projects[0]||{}).id;
+  moduleForm('Ссылка на документ',[...projectHouseFields(p,''),{key:'title',label:'Название документа'},{key:'kind',label:'Тип',type:'select',value:'other',options:[['contract','Договор'],['estimate','Смета'],['plan','План / схема'],['act','Акт'],['other','Другое']]},{key:'url',label:'Ссылка на облачный документ',placeholder:'https://…'},{key:'note',label:'Комментарий'}],async v=>{
+    if(!v.project_id||!v.title.trim())return 'Укажите проект и название.';try{const u=new URL(v.url);if(!['http:','https:'].includes(u.protocol))return 'Укажите корректную ссылку.';}catch(e){return 'Укажите корректную ссылку.';}
+    if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
+    const r=await db.from('project_docs').insert({project_id:v.project_id,house_id:v.house_id||null,title:v.title.trim(),kind:v.kind,url:v.url.trim(),note:v.note.trim()});if(r.error)return r.error.message;await load();return null;
+  });
+}
+function projectPhotoDialog() {
+  const p=cur!=='all'?cur:(S.projects[0]||{}).id;
+  moduleForm('Добавить фотоотчёт по ссылке',[...projectHouseFields(p,''),{key:'title',label:'Название',placeholder:'Например, Монтаж кабельной трассы'},{key:'photo_url',label:'Прямая ссылка на изображение',placeholder:'https://…'},{key:'taken_at',label:'Дата съёмки',type:'date',value:today()},{key:'caption',label:'Комментарий',type:'textarea',rows:3}],async v=>{
+    if(!v.project_id) return 'Выберите проект.';try{const u=new URL(v.photo_url);if(!['http:','https:'].includes(u.protocol))return 'Укажите корректную ссылку.';}catch(e){return 'Укажите прямую ссылку на изображение.';}
+    if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
+    const r=await db.from('project_photos').insert({project_id:v.project_id,house_id:v.house_id||null,title:v.title.trim(),photo_url:v.photo_url.trim(),taken_at:v.taken_at||today(),caption:v.caption.trim()});if(r.error)return r.error.message;await load();return null;
+  });
+}
+
+function opDialog(ed, preset = null) {
   if (!S.projects.length) { tab = 'projects'; render(); return toast('Сначала создайте проект.'); }
   if (!S.items.length) { tab = 'items'; render(); return toast('Сначала добавьте позиции.'); }
   if (ed && (ed.kind === 'tin' || ed.kind === 'tout')) return toast('Перенос нельзя изменить: удалите его и создайте заново.');
-  const d = $('#dlg'); let kind = ed ? ed.kind : 'buy';
+  const d = $('#dlg'); let kind = ed ? ed.kind : ((preset && preset.kind) || 'buy');
   const pv = ed ? ed.project_id : (cur !== 'all' ? cur : S.projects[0].id);
   const popt = sel => S.projects.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const other = (S.projects.find(p => p.id !== pv) || {}).id;
@@ -2183,7 +2293,7 @@ function opDialog(ed) {
   (ed ? '' : `<div class="seg">${[['buy', 'Закупка'], ['use', 'Списание'], ['move', 'Перенос']].map(([k, t]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}</button>`).join('')}</div>`) +
   `<label id="lP">Проект</label><select id="oP">${popt(pv)}</select>
   <div id="mvF" style="display:none"><label>В проект</label><select id="oT">${popt(other)}</select></div>
-  <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}" ${ed && ed.item_id === i.id ? 'selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
+  <label>Позиция</label><select id="oI">${S.items.map(i => `<option value="${i.id}" ${(ed && ed.item_id === i.id) || (!ed && preset && preset.item_id === i.id) ? 'selected' : ''}>${esc(i.name)} (${esc(i.unit)})</option>`).join('')}</select>
   <label id="lQ">Количество</label><div class="qrow"><input id="oQ" type="number" min="0" step="any" inputmode="decimal"><select id="oQU" aria-label="Единица количества"></select></div>
   <div id="buyF"><label id="lPr">Цена, ₽</label><input id="oPr" type="number" min="0" step="any" inputmode="decimal">
   <label>Способ оплаты</label><select id="oPay"><option value="">Не указан</option>${Object.entries(PAY).map(([k, t]) => `<option value="${k}" ${ed && ed.payment === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -2369,7 +2479,14 @@ async function viewClick(e) {
   if (D.act === 'attPrev') { ATTM.m--; if (ATTM.m < 0) { ATTM.m = 11; ATTM.y--; } return render(); }
   if (D.act === 'attNext') { ATTM.m++; if (ATTM.m > 11) { ATTM.m = 0; ATTM.y++; } return render(); }
   if (D.act === 'attFill') return attFill();
+  if (D.opKind) return opDialog(null, {kind:D.opKind, item_id:D.item});
   if (D.act === 'addOperation') return opDialog();
+  if (D.act === 'addOrder') return orderDialog();
+  if (D.act === 'addProjectNote') return projectNoteDialog();
+  if (D.act === 'addProjectDoc') return projectDocDialog();
+  if (D.act === 'addProjectPhoto') return projectPhotoDialog();
+  if (D.orderView) return orderDetail(D.orderView);
+  if (D.orderReceive) return receiveOrder(D.orderReceive);
   if (D.act === 'addHouse') return houseDialog();
   if (D.act === 'addScope') return scopeDialog();
   if (D.wk) { WK = D.wk; WKQ = ''; const si = $('#wks'); if (si) si.value = ''; window.scrollTo(0, 0); return render(); }
@@ -2407,6 +2524,7 @@ async function viewClick(e) {
     if (tbl === 'scope_items') return scopeDialog(S.scope.find(x => x.id === id));
     if (tbl === 'work_logs') return logDialog(S.logs.find(x => x.id === id));
     if (tbl === 'payouts') return payDialog(S.payouts.find(x => x.id === id));
+    if (tbl === 'project_notes') return projectNoteDialog(S.projectNotes.find(x => x.id === id));
   }
   if (D.act === 'export') return exportXlsx();
   if (D.act === 'share') { SHARE_NEXT = true; return exportXlsx(); }
