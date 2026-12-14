@@ -355,7 +355,7 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 .stock-actions{margin-top:6px;gap:4px;justify-content:flex-end;flex-wrap:wrap}.stock-actions button{font-size:11px;padding:4px 7px;min-height:28px}.notes-grid,.photos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.note-card,.photo-card{padding:14px;min-width:0}.note-card h3{margin:0 0 6px}.note-card p,.photo-body p{white-space:pre-wrap;overflow-wrap:anywhere}.photo-card{overflow:hidden;padding:0}.photo-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-body{padding:12px}.photo-body p{margin:8px 0}.card.empty{padding:22px}
 @media(max-width:760px){.stock-actions{justify-content:flex-start}.stock-actions button{font-size:10px;padding:3px 6px}.notes-grid,.photos-grid{grid-template-columns:1fr}}
 
-.photo-album{display:block;text-align:left;width:100%;padding:0;overflow:hidden;cursor:pointer;color:var(--ink)}.photo-album img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-album .photo-body{padding:12px}.album-open{display:inline-block;margin-top:8px;color:var(--acc);font-weight:700}.album-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.album-head h2{margin:0 0 5px}.album-view{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.album-view>img{max-width:calc(100% - 88px);width:auto;height:min(56dvh,560px);object-fit:contain;margin:auto}.album-view>button{font-size:28px;min-width:36px;min-height:44px}.album-caption p{white-space:pre-wrap}.album-thumbs{display:flex;gap:7px;overflow-x:auto;padding:8px 0}.album-thumbs button{padding:2px;flex:0 0 64px;border:2px solid transparent}.album-thumbs button.selected{border-color:var(--acc)}.album-thumbs img{width:60px;height:54px;object-fit:cover;display:block}@media(max-width:600px){.album-view>img{height:48dvh}.album-head{align-items:center}}
+.photo-album{display:block;text-align:left;width:100%;padding:0;overflow:hidden;color:var(--ink)}.photo-album-main{display:block;width:100%;padding:0;border:0;border-radius:0;text-align:left;color:inherit;background:transparent;cursor:pointer}.photo-album img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-album .photo-body{padding:12px}.photo-album-actions{display:flex;gap:8px;padding:0 12px 12px}.album-open{display:inline-block;margin-top:8px;color:var(--acc);font-weight:700}.album-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.album-head h2{margin:0 0 5px}.album-view{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.album-view>img{max-width:calc(100% - 88px);width:auto;height:min(56dvh,560px);object-fit:contain;margin:auto}.album-view>button{font-size:28px;min-width:36px;min-height:44px}.album-caption p{white-space:pre-wrap}.album-thumbs{display:flex;gap:7px;overflow-x:auto;padding:8px 0}.album-thumbs button{padding:2px;flex:0 0 64px;border:2px solid transparent}.album-thumbs button.selected{border-color:var(--acc)}.album-thumbs img{width:60px;height:54px;object-fit:cover;display:block}.photo-missing{display:flex;align-items:center;justify-content:center;min-height:120px;background:var(--line);color:var(--muted);font-size:13px;text-align:center;padding:12px}.album-photo-tools{display:flex;justify-content:flex-end;margin:8px 0}@media(max-width:600px){.album-view>img{height:48dvh}.album-head{align-items:center}}
 </style>
 </head>
 <body>
@@ -642,38 +642,60 @@ function vNotes() {
 const PHOTO_PREVIEW_CACHE = new Map();
 async function photoPreviewUrl(photo) {
   if (PHOTO_PREVIEW_CACHE.has(photo.id)) return PHOTO_PREVIEW_CACHE.get(photo.id);
-  const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'preview',photo_id:photo.id}});
-  if(error) throw new Error(error.message);
-  if(!data||!data.ok||!data.href) throw new Error((data&&data.error)||'Предпросмотр недоступен');
-  PHOTO_PREVIEW_CACHE.set(photo.id,data.href);
-  return data.href;
+  const {data:sessionData}=await db.auth.getSession();
+  const token=sessionData?.session?.access_token;
+  if(!token)throw new Error('Сессия истекла. Войдите в приложение заново.');
+  const url=SUPABASE_URL+'/functions/v1/yandex-disk-check?photo_id='+encodeURIComponent(photo.id);
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+token,apikey:SUPABASE_KEY}});
+  if(!response.ok){let msg='Не удалось получить фото ('+response.status+')';try{const j=await response.json();msg=j.error||msg;}catch{}throw new Error(msg);}
+  const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);PHOTO_PREVIEW_CACHE.set(photo.id,objectUrl);return objectUrl;
 }
 async function hydratePhotoPreviews(root=document) {
   const imgs=[...root.querySelectorAll('[data-photo-preview]')];
   await Promise.all(imgs.map(async img=>{
-    const photo=S.projectPhotos.find(x=>x.id===img.dataset.photoPreview);
-    if(!photo)return;
-    try{img.src=await photoPreviewUrl(photo);img.onerror=()=>{img.alt='Не удалось загрузить фото';};}
-    catch(e){img.alt='Предпросмотр недоступен';img.title=e.message||'Ошибка загрузки фото';}
+    const photo=S.projectPhotos.find(x=>x.id===img.dataset.photoPreview);if(!photo)return;
+    try{img.src=await photoPreviewUrl(photo);img.onerror=()=>{img.replaceWith(Object.assign(document.createElement('div'),{className:'photo-missing',textContent:'Не удалось отобразить фото'}));};}
+    catch(e){img.replaceWith(Object.assign(document.createElement('div'),{className:'photo-missing',textContent:e.message||'Файл отсутствует на Диске'}));}
   }));
+}
+async function syncPhotoAlbums(){
+  const groups=new Map();S.projectPhotos.filter(x=>x.house_id).forEach(x=>groups.set(x.project_id+'|'+x.house_id,{project_id:x.project_id,house_id:x.house_id}));
+  let missing=0;for(const g of groups.values()){const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'sync_album',...g}});if(error)throw new Error(error.message);if(!data?.ok)throw new Error(data?.error||'Не удалось сверить альбом');missing+=Number(data.missing||0);}
+  await load();toast(missing?'Синхронизация завершена. Удалённых с Диска фотографий убрано из приложения: '+missing+'.':'Готово. Все фотографии на месте.');
+}
+async function removeProjectPhoto(photoId,albumKey){
+  const photo=S.projectPhotos.find(x=>x.id===photoId);if(!photo)return;
+  if(!confirm('Удалить эту фотографию с Яндекс Диска и из фотоальбома? Это действие нельзя отменить.'))return;
+  const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'delete_photo',photo_id:photoId}});
+  if(error||!data?.ok)return toast('Не удалось удалить фото: '+(error?.message||data?.error||'неизвестная ошибка'));
+  for(const [id,url] of PHOTO_PREVIEW_CACHE){if(id===photoId){URL.revokeObjectURL(url);PHOTO_PREVIEW_CACHE.delete(id);}}
+  toast('Фотография удалена с Яндекс Диска и из приложения.');const dlg=$('#dlg');if(dlg?.open)dlg.close();await load();if(albumKey&&S.projectPhotos.some(x=>x.project_id+'|'+x.house_id===albumKey))openPhotoAlbum(albumKey);
+}
+async function removePhotoAlbum(projectId,houseId){
+  const h=S.houses.find(x=>x.id===houseId);const name=h?.address||'этот адрес';
+  if(!confirm('Удалить альбом «'+name+'»? Будет безвозвратно удалена папка адреса со ВСЕМИ файлами на Яндекс Диске, а также все записи этого альбома в Стройучёте.'))return;
+  const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'delete_album',project_id:projectId,house_id:houseId}});
+  if(error||!data?.ok)return toast('Не удалось удалить альбом: '+(error?.message||data?.error||'неизвестная ошибка'));
+  await load();toast('Альбом и его папка на Яндекс Диске удалены.');
 }
 function vPhotos() {
   const rows=S.projectPhotos.filter(x=>(cur==='all'||x.project_id===cur)&&x.house_id);
-  const albums=new Map();
-  rows.forEach(x=>{const key=x.project_id+'|'+x.house_id;if(!albums.has(key))albums.set(key,[]);albums.get(key).push(x);});
-  const cards=[...albums.entries()].map(([key,items])=>{const first=items[0],h=S.houses.find(z=>z.id===first.house_id);if(!h)return '';items.sort((a,b)=>(b.taken_at||'').localeCompare(a.taken_at||''));return `<button class="card photo-album" data-open-album="${esc(key)}"><img data-photo-preview="${esc(items[0].id)}" alt="Обложка альбома" loading="lazy"><div class="photo-body"><b>${esc(pname(first.project_id))} · ${esc(h.address)}</b><div class="tag">${items.length} ${items.length===1?'фотография':items.length<5?'фотографии':'фотографий'} · ${dfmt(items[items.length-1].taken_at)} — ${dfmt(items[0].taken_at)}</div><span class="album-open">Открыть альбом →</span></div></button>`;}).join('');
-  const noAddress= S.projectPhotos.filter(x=>(cur==='all'||x.project_id===cur)&&!x.house_id);
-  return `<div class="fbar">${projectSelector(cur,true)}<button data-act="checkYandex">Проверить Яндекс Диск</button><button class="p" data-act="uploadProjectPhoto">Загрузить фото</button><button data-act="addProjectPhoto">Добавить по ссылке</button></div>`+
+  const albums=new Map();rows.forEach(x=>{const key=x.project_id+'|'+x.house_id;if(!albums.has(key))albums.set(key,[]);albums.get(key).push(x);});
+  const cards=[...albums.entries()].map(([key,items])=>{const first=items[0],h=S.houses.find(z=>z.id===first.house_id);if(!h)return '';items.sort((a,b)=>(b.taken_at||'').localeCompare(a.taken_at||''));return `<div class="card photo-album"><button class="photo-album-main" data-open-album="${esc(key)}"><img data-photo-preview="${esc(items[0].id)}" alt="Обложка альбома" loading="lazy"><div class="photo-body"><b>${esc(pname(first.project_id))} · ${esc(h.address)}</b><div class="tag">${items.length} ${items.length===1?'фотография':items.length<5?'фотографии':'фотографий'} · ${dfmt(items[items.length-1].taken_at)} — ${dfmt(items[0].taken_at)}</div><span class="album-open">Открыть альбом →</span></div></button><div class="photo-album-actions">${(ACC&&ACC.is_owner)||can('docs','delete')?`<button data-delete-album="${esc(first.project_id)}|${esc(first.house_id)}">Удалить альбом</button>`:``}</div></div>`;}).join('');
+  const noAddress=S.projectPhotos.filter(x=>(cur==='all'||x.project_id===cur)&&!x.house_id);
+  return `<div class="fbar">${projectSelector(cur,true)}<button data-act="checkYandex">Проверить Яндекс Диск</button><button data-act="syncPhotoAlbums">Сверить с Диском</button><button class="p" data-act="uploadProjectPhoto">Загрузить фото</button><button data-act="addProjectPhoto">Добавить по ссылке</button></div>`+
   (cards.trim()?`<div class="grid photos-grid">${cards}</div>`:'<div class="card empty">Альбомов пока нет. Выберите проект и адрес при загрузке фотографий — приложение создаст альбом автоматически.</div>')+
   (noAddress.length?`<div class="card" style="margin-top:14px"><b>Фотографии без адреса</b><p class="tag">Эти старые записи нельзя автоматически отнести к альбому. Добавьте их заново с указанием адреса.</p></div>`:'');
 }
-function openPhotoAlbum(key) {
+async function openPhotoAlbum(key) {
   const [projectId,houseId]=key.split('|');
+  try{const {data,error}=await db.functions.invoke('yandex-disk-check',{body:{action:'sync_album',project_id:projectId,house_id:houseId}});if(error)throw new Error(error.message);if(!data?.ok)throw new Error(data?.error||'Не удалось сверить альбом');if(data.missing){await load();toast('С Диска удалено фотографий: '+data.missing+'. Список альбома обновлён.');}}
+  catch(e){toast('Не удалось проверить альбом: '+e.message);}
   const items=S.projectPhotos.filter(x=>x.project_id===projectId&&x.house_id===houseId).sort((a,b)=>(a.taken_at||'').localeCompare(b.taken_at||''));
   const h=S.houses.find(x=>x.id===houseId);if(!items.length||!h)return;
   const d=$('#dlg');let index=items.length-1;
-  const draw=()=>{const x=items[index];d.innerHTML=`<div class="album-head"><div><h2>${esc(pname(projectId))} · ${esc(h.address)}</h2><div class="tag">Фото ${index+1} из ${items.length} · ${dfmt(x.taken_at)}</div></div><button id="albumClose">Закрыть</button></div><div class="album-view"><button id="albumPrev" aria-label="Предыдущее фото">‹</button><img data-photo-preview="${esc(x.id)}" alt="${esc(x.title||'Фотоотчёт')}"><button id="albumNext" aria-label="Следующее фото">›</button></div><div class="album-caption"><b>${esc(x.title||'Фотоотчёт')}</b>${x.caption?`<p>${esc(x.caption)}</p>`:''}</div><div class="album-thumbs">${items.map((z,i)=>`<button data-album-index="${i}" class="${i===index?'selected':''}"><img data-photo-preview="${esc(z.id)}" alt="Миниатюра" loading="lazy"></button>`).join('')}</div>`;
-    hydratePhotoPreviews(d);d.querySelector('#albumClose').onclick=()=>d.close();d.querySelector('#albumPrev').onclick=()=>{index=(index-1+items.length)%items.length;draw();};d.querySelector('#albumNext').onclick=()=>{index=(index+1)%items.length;draw();};d.querySelectorAll('[data-album-index]').forEach(b=>b.onclick=()=>{index=+b.dataset.albumIndex;draw();});};
+  const draw=()=>{const x=items[index];d.innerHTML=`<div class="album-head"><div><h2>${esc(pname(projectId))} · ${esc(h.address)}</h2><div class="tag">Фото ${index+1} из ${items.length} · ${dfmt(x.taken_at)}</div></div><button id="albumClose">Закрыть</button></div><div class="album-view"><button id="albumPrev" aria-label="Предыдущее фото">‹</button><img data-photo-preview="${esc(x.id)}" alt="${esc(x.title||'Фотоотчёт')}"><button id="albumNext" aria-label="Следующее фото">›</button></div><div class="album-caption"><b>${esc(x.title||'Фотоотчёт')}</b>${x.caption?`<p>${esc(x.caption)}</p>`:''}</div><div class="album-photo-tools">${(ACC&&ACC.is_owner)||can('docs','delete')?`<button class="danger" id="albumDeletePhoto">Удалить фотографию</button>`:``}</div><div class="album-thumbs">${items.map((z,i)=>`<button data-album-index="${i}" class="${i===index?'selected':''}"><img data-photo-preview="${esc(z.id)}" alt="Миниатюра" loading="lazy"></button>`).join('')}</div>`;
+    hydratePhotoPreviews(d);d.querySelector('#albumClose').onclick=()=>d.close();d.querySelector('#albumPrev').onclick=()=>{index=(index-1+items.length)%items.length;draw();};d.querySelector('#albumNext').onclick=()=>{index=(index+1)%items.length;draw();};d.querySelectorAll('[data-album-index]').forEach(b=>b.onclick=()=>{index=+b.dataset.albumIndex;draw();});d.querySelector('#albumDeletePhoto').onclick=()=>removeProjectPhoto(x.id,key);};
   draw();d.showModal();
 }
 const VIEWS = {team:vTeam, stock:vStock, log:vLog, items:vItems, projects:vProjects, suppliers:vSuppliers, staff:vStaff, att:vAtt, pay:vPay, piece:vPiece, calendar:vCalendar, wiki:vWiki, order:vOrders, houses:vHouses, projectDocs:vProjectDocs, photos:vPhotos, notes:vNotes};
@@ -2574,6 +2596,9 @@ async function viewClick(e) {
   if (D.act === 'addProjectPhoto') return projectPhotoDialog();
   if (D.act === 'uploadProjectPhoto') return projectPhotoUploadDialog();
   if (D.openAlbum) return openPhotoAlbum(D.openAlbum);
+  if (D.deletePhoto) return removeProjectPhoto(D.deletePhoto);
+  if (D.deleteAlbum) { const [p,h]=D.deleteAlbum.split('|'); return removePhotoAlbum(p,h); }
+  if (D.act === 'syncPhotoAlbums') { t.disabled=true; t.textContent='Сверяем…'; try { await syncPhotoAlbums(); } catch(e) { toast('Ошибка синхронизации: '+e.message); } finally { t.disabled=false; t.textContent='Сверить с Диском'; } return; }
   if (D.act === 'createYandexFolder') return createYandexProjectFolder();
   if (D.act === 'checkYandex') {
     t.disabled = true; const old = t.textContent; t.textContent = 'Проверяем…';
