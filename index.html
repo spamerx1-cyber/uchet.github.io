@@ -600,7 +600,7 @@ function renderShell() {
     const action = e.target.closest('[data-menu-action]');
     if (action) { if (action.dataset.menuAction === 'orgSettings') orgDialog(); return; }
     const b = e.target.closest('[data-tab]');
-    if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; menuOpen = ''; armed = ''; render(); if (tab === 'team') loadTeam(); return; }
+    if (b) { if (tab === 'team' && b.dataset.tab !== 'team') TM = {open:'', draft:null}; tab = b.dataset.tab; menuOpen = b.dataset.group || menuOpen; armed = ''; render(); if (tab === 'team') loadTeam(); return; }
     const g = e.target.closest('[data-menu-group]');
     if (g) { const id = g.dataset.menuGroup; const cfg = MENU_GROUPS.find(x => x.id === id); if (cfg && cfg.direct) { tab = cfg.direct; menuOpen = id; render(); return; } menuOpen = menuOpen === id ? '' : id; renderNav(); }
   };
