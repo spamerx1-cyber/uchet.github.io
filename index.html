@@ -2308,26 +2308,36 @@ function parseInvoiceNumber(v) {
   const x=Number(n); return Number.isFinite(x)?x:0;
 }
 function parseSupplierInvoice(raw) {
-  const text=String(raw||'').replace(/\r/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
-  const starts=[...text.matchAll(/(?:^|\n)\s*(\d{1,4})\s+(\d{5,})\s*/g)];
+  // PDF.js может склеивать ячейки таблицы в одну строку или разбивать одну
+  // позицию на несколько строк. Поэтому ищем номер+код не только в начале строки.
+  const text=String(raw||'').replace(/\r/g,'\n').replace(/[\u00a0\u202f]/g,' ')
+    .replace(/[\t ]+/g,' ').replace(/\n+/g,'\n').trim();
+  const starts=[...text.matchAll(/(?:^|[\n\s])(?<row>\d{1,4})\s+(?<code>\d{5,})\s+/g)];
   const out=[];
   for(let i=0;i<starts.length;i++){
     const m=starts[i], from=m.index+m[0].length, to=i+1<starts.length?starts[i+1].index:text.length;
-    let block=text.slice(from,to).trim();
-    const tail=block.match(/([\d][\d\s]*[,.]?\d*)\s*(шт\.?|штук[аи]?|ед\.?|м(?:етр(?:ов|а)?)?\.?|компл\.?|упак\.?|пач\.?|кг\.?|л\.?|пог\.\s*м\.?)\s+([\d\s]+[,.]?\d*)\s+([\d\s]+[,.]?\d*)\s*$/i);
-    if(!tail) continue;
+    let block=text.slice(from,to).replace(/[\n\r]+/g,' ').replace(/\s+/g,' ').trim();
+    // В конце строки ожидаются: количество, единица, цена и сумма.
+    const num='\\d+(?:[ \\u00a0]\\d{3})*(?:[,.]\\d+)?';
+    const tailRe=new RegExp('('+num+')\\s*(шт\\.?|штук[аи]?|ед\\.?|м(?:етр(?:ов|а)?)?\\.?|компл\\.?|упак\\.?|пач\\.?|кг\\.?|л\\.?|пог\\.?\\s*м\\.?)\\s+('+num+')\\s+('+num+')\\s*$','i');
+    const tail=block.match(tailRe);
+    if(!tail)continue;
     const qty=parseInvoiceNumber(tail[1]), price=parseInvoiceNumber(tail[3]), sum=parseInvoiceNumber(tail[4]);
-    let desc=block.slice(0,tail.index).replace(/(?:в наличии|под заказ|ожидается|комплектац[\s\S]*?раб\.\s*дн\.?|срок поставки[\s\S]*)/ig,' ').replace(/\s+/g,' ').trim();
-    // Убираем повторяющиеся служебные статусы и сроки поставки, которые встречаются в PDF/TXT.
-    desc=desc.replace(/\b(?:в наличии|под заказ)\b/ig,' ').replace(/\s+/g,' ').replace(/[ ,;]+$/,'').trim();
+    let desc=block.slice(0,tail.index);
+    // Удаляем статус и сроки, не затрагивая название товара и артикул.
+    desc=desc.replace(/в наличии|под заказ|ожидается/ig,' ')
+      .replace(/комплектац(?:ия|ии)?\s+до\s+\d+\s*(?:раб\.?\s*дн\.?|рабоч(?:его|их)\s+дн(?:я|ей)?)/ig,' ')
+      .replace(/срок поставки\s*:?\s*[^,;]*/ig,' ')
+      .replace(/\s+/g,' ').replace(/^[\s,;:.-]+|[\s,;:.-]+$/g,'').trim();
     if(!desc||!(qty>0)||price<0)continue;
-    const code=m[2];
-    const skuMatch=desc.match(/(?:^|\s)([A-ZА-Я0-9][A-ZА-Я0-9._/-]{4,})$/);
+    const skuMatch=desc.match(/(?:^|\s)([A-ZА-ЯЁ0-9][A-ZА-ЯЁ0-9._/-]{4,})$/i);
     const article=skuMatch?skuMatch[1]:'';
     if(article)desc=desc.slice(0,desc.length-article.length).trim();
-    out.push({row:+m[1],code,item_name:desc,article,qty,unit:tail[2].replace(/\.$/,''),price,sum});
+    if(!desc)continue;
+    out.push({row:+m.groups.row,code:m.groups.code,item_name:desc,article,qty,unit:tail[2].replace(/\.$/,''),price,sum});
   }
-  return out;
+  // Не допускаем повторного захвата номера строки из соседнего текста.
+  return out.filter((x,i)=>i===0||x.row!==out[i-1].row||x.code!==out[i-1].code);
 }
 async function extractInvoiceFile(file) {
   const name=(file.name||'').toLowerCase();
