@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script src="https://st.max.ru/js/max-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
 :root{--bg:#edf2f7;--surf:#fff;--ink:#0a2540;--mute:#587089;--line:#d2dce8;--acc:#0c6ba5;--acc-ink:#fff;--accbg:#e1f0fa;--warn:#a85a00;--warnbg:#fff1d6;--bad:#b3261e;--side:#06213b;--sidetx:#b3c6d9;--accside:#2aa8e0;
@@ -356,6 +357,8 @@ button.p{box-shadow:0 1px 0 rgba(255,255,255,.18) inset}
 @media(max-width:760px){.stock-actions{justify-content:flex-start}.stock-actions button{font-size:10px;padding:3px 6px}.notes-grid,.photos-grid{grid-template-columns:1fr}}
 
 .photo-album{display:block;text-align:left;width:100%;padding:0;overflow:hidden;color:var(--ink)}.photo-album-main{display:block;width:100%;padding:0;border:0;border-radius:0;text-align:left;color:inherit;background:transparent;cursor:pointer}.photo-album img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--line)}.photo-album .photo-body{padding:12px}.photo-album-actions{display:flex;gap:8px;padding:0 12px 12px}.album-open{display:inline-block;margin-top:8px;color:var(--acc);font-weight:700}.album-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.album-head h2{margin:0 0 5px}.album-view{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.album-view>img{max-width:calc(100% - 88px);width:auto;height:min(56dvh,560px);object-fit:contain;margin:auto}.album-view>button{font-size:28px;min-width:36px;min-height:44px}.album-caption p{white-space:pre-wrap}.album-thumbs{display:flex;gap:7px;overflow-x:auto;padding:8px 0}.album-thumbs button{padding:2px;flex:0 0 64px;border:2px solid transparent}.album-thumbs button.selected{border-color:var(--acc)}.album-thumbs img{width:60px;height:54px;object-fit:cover;display:block}.photo-missing{display:flex;align-items:center;justify-content:center;min-height:120px;background:var(--line);color:var(--muted);font-size:13px;text-align:center;padding:12px}.album-photo-tools{display:flex;justify-content:flex-end;margin:8px 0}@media(max-width:600px){.album-view>img{height:48dvh}.album-head{align-items:center}}
+
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid2 label{display:block;margin:4px 0}.muted{color:var(--mute);font-size:13px}@media(max-width:600px){.grid2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -2300,29 +2303,89 @@ function projectHouseFields(projectId, houseId) {
   return [{key:'project_id',label:'Проект',type:'select',value:projectId,options:S.projects.map(p=>[p.id,p.name])},
     {key:'house_id',label:'Адрес объекта (необязательно)',type:'select',value:houseId||'',options:[['','Без привязки'],...S.houses.filter(h=>!projectId||h.project_id===projectId).map(h=>[h.id,h.address])]}];
 }
+function parseInvoiceNumber(v) {
+  const n=String(v||'').replace(/\s/g,'').replace(',', '.');
+  const x=Number(n); return Number.isFinite(x)?x:0;
+}
+function parseSupplierInvoice(raw) {
+  const text=String(raw||'').replace(/\r/g,'\n').replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim();
+  const starts=[...text.matchAll(/(?:^|\n)\s*(\d{1,4})\s+(\d{5,})\s*/g)];
+  const out=[];
+  for(let i=0;i<starts.length;i++){
+    const m=starts[i], from=m.index+m[0].length, to=i+1<starts.length?starts[i+1].index:text.length;
+    let block=text.slice(from,to).trim();
+    const tail=block.match(/([\d][\d\s]*[,.]?\d*)\s*(шт\.?|штук[аи]?|ед\.?|м(?:етр(?:ов|а)?)?\.?|компл\.?|упак\.?|пач\.?|кг\.?|л\.?|пог\.\s*м\.?)\s+([\d\s]+[,.]?\d*)\s+([\d\s]+[,.]?\d*)\s*$/i);
+    if(!tail) continue;
+    const qty=parseInvoiceNumber(tail[1]), price=parseInvoiceNumber(tail[3]), sum=parseInvoiceNumber(tail[4]);
+    let desc=block.slice(0,tail.index).replace(/(?:в наличии|под заказ|ожидается|комплектац[\s\S]*?раб\.\s*дн\.?|срок поставки[\s\S]*)/ig,' ').replace(/\s+/g,' ').trim();
+    // Убираем повторяющиеся служебные статусы и сроки поставки, которые встречаются в PDF/TXT.
+    desc=desc.replace(/\b(?:в наличии|под заказ)\b/ig,' ').replace(/\s+/g,' ').replace(/[ ,;]+$/,'').trim();
+    if(!desc||!(qty>0)||price<0)continue;
+    const code=m[2];
+    const skuMatch=desc.match(/(?:^|\s)([A-ZА-Я0-9][A-ZА-Я0-9._/-]{4,})$/);
+    const article=skuMatch?skuMatch[1]:'';
+    if(article)desc=desc.slice(0,desc.length-article.length).trim();
+    out.push({row:+m[1],code,item_name:desc,article,qty,unit:tail[2].replace(/\.$/,''),price,sum});
+  }
+  return out;
+}
+async function extractInvoiceFile(file) {
+  const name=(file.name||'').toLowerCase();
+  if(name.endsWith('.txt')||file.type==='text/plain')return await file.text();
+  if(name.endsWith('.pdf')||file.type==='application/pdf'){
+    if(!window.pdfjsLib)throw new Error('Не удалось загрузить модуль чтения PDF. Проверьте подключение к интернету или используйте TXT.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const data=new Uint8Array(await file.arrayBuffer()), pdf=await pdfjsLib.getDocument({data}).promise, pages=[];
+    for(let n=1;n<=pdf.numPages;n++){
+      const page=await pdf.getPage(n), content=await page.getTextContent(), lines=[];
+      for(const it of content.items){if(!it.str||!it.str.trim())continue;const y=Math.round(it.transform[5]);let line=lines.find(x=>Math.abs(x.y-y)<=2);if(!line){line={y,parts:[]};lines.push(line);}line.parts.push({x:it.transform[4],str:it.str});}
+      pages.push(lines.sort((a,b)=>b.y-a.y).map(l=>l.parts.sort((a,b)=>a.x-b.x).map(x=>x.str).join(' ')).join('\n'));
+    }
+    return pages.join('\n');
+  }
+  throw new Error('Поддерживаются только файлы PDF и TXT.');
+}
 function orderDialog() {
   if(!S.projects.length)return toast('Сначала создайте проект.');
   if(!S.suppliers.length)return toast('Сначала добавьте поставщика.');
-  const projectId=cur!=='all'?cur:S.projects[0].id;
-  moduleForm('Новый заказ поставщику',[
-    ...projectHouseFields(projectId,''),
-    {key:'supplier_id',label:'Поставщик',type:'select',value:S.suppliers[0].id,options:S.suppliers.map(x=>[x.id,x.name])},
-    {key:'order_no',label:'Номер заказа',placeholder:'Номер или обозначение'},
-    {key:'order_date',label:'Дата заказа',type:'date',value:today()},
-    {key:'status',label:'Статус',type:'select',value:'ordered',options:Object.entries(orderStatus).filter(([k])=>k!=='received'&&k!=='partial')},
-    {key:'delivery_cost',label:'Доставка, ₽',type:'number',value:'0'},
-    {key:'lines',label:'Состав заказа — по одной позиции на строку',type:'textarea',rows:7,placeholder:'Название | артикул | количество | цена за единицу | ед.\nКабель ВВГ | 12345 | 100 | 85 | м'},
-    {key:'note',label:'Комментарий',type:'textarea',rows:2}
-  ],async v=>{
-    if(!v.project_id||!v.supplier_id)return 'Выберите проект и поставщика.';
-    if(v.house_id && !S.houses.some(h=>h.id===v.house_id&&h.project_id===v.project_id))return 'Адрес не относится к выбранному проекту.';
-    const parsed=v.lines.split(/\n/).map(x=>x.trim()).filter(Boolean).map(line=>{const a=line.split('|').map(x=>x.trim());const found=S.items.find(i=>i.name.toLowerCase()===String(a[0]||'').toLowerCase());return {item_id:found?.id||null,item_name:a[0]||'',sku:a[1]||'',qty:+(a[2]||0),price:+(a[3]||0),unit:a[4]||found?.unit||'шт'};});
-    if(!parsed.length||parsed.some(x=>!x.item_name||!(x.qty>0)||x.price<0))return 'Добавьте хотя бы одну строку: название | артикул | количество | цена | ед.';
-    if(parsed.some(x=>!x.item_id))return 'Для каждой позиции сначала добавьте соответствующий материал или инструмент в разделе «Позиции» (название должно совпадать).';
-    const {error}=await db.rpc('create_purchase_order',{_header:{project_id:v.project_id,house_id:v.house_id||null,supplier_id:v.supplier_id,order_no:v.order_no.trim(),order_date:v.order_date||today(),status:v.status,delivery_cost:+v.delivery_cost||0,note:v.note.trim()},_items:parsed});
-    if(error)return error.message;
-    await load();return null;
-  });
+  const d=$('#dlg'), projectId=cur!=='all'?cur:S.projects[0].id;
+  let parsed=[];
+  d.innerHTML=`<h2>Новый заказ поставщику</h2>
+    <div class="grid2"><div><label>Проект</label><select id="oiProject">${S.projects.map(p=>`<option value="${p.id}" ${p.id===projectId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div><label>Адрес объекта</label><select id="oiHouse"><option value="">Без привязки</option>${S.houses.filter(h=>h.project_id===projectId).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('')}</select></div>
+    <div><label>Поставщик</label><select id="oiSupplier">${S.suppliers.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></div>
+    <div><label>Номер счёта / заказа</label><input id="oiNo" placeholder="Номер документа"></div>
+    <div><label>Дата заказа</label><input id="oiDate" type="date" value="${today()}"></div>
+    <div><label>Статус</label><select id="oiStatus">${Object.entries(orderStatus).filter(([k])=>k!=='received'&&k!=='partial').map(([k,v])=>`<option value="${k}" ${k==='ordered'?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label>Доставка, ₽</label><input id="oiDelivery" type="number" min="0" step="0.01" value="0"></div></div>
+    <div class="card" style="margin:12px 0;padding:12px"><b>Загрузить счёт или заказ</b><p class="muted">Выберите PDF или TXT. Также можно вставить скопированный текст в поле ниже.</p><input id="oiFile" type="file" accept=".pdf,.txt,application/pdf,text/plain"><p class="muted" id="oiFileState"></p><label>Текст документа</label><textarea id="oiRaw" rows="7" placeholder="Вставьте сюда текст счёта или заказа..."></textarea><div class="foot"><button type="button" id="oiParse" class="p">Распознать позиции</button></div></div>
+    <div id="oiReview"></div><label>Комментарий</label><textarea id="oiNote" rows="2" placeholder="Комментарий к заказу"></textarea>
+    <p class="err" id="oiErr"></p><div class="foot"><button id="oiCancel">Отмена</button><button class="p" id="oiSave" disabled>Сохранить заказ</button></div>`;
+  const $d=id=>d.querySelector('#'+id);
+  $d('oiCancel').onclick=()=>d.close();
+  $d('oiProject').onchange=()=>{$d('oiHouse').innerHTML='<option value="">Без привязки</option>'+S.houses.filter(h=>h.project_id===$d('oiProject').value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('');};
+  $d('oiFile').onchange=async()=>{const f=$d('oiFile').files[0];if(!f)return;$d('oiFileState').textContent='Читаю файл…';try{$d('oiRaw').value=await extractInvoiceFile(f);$d('oiFileState').textContent='Файл загружен. Проверьте текст и нажмите «Распознать позиции». ';}catch(e){$d('oiFileState').textContent=e.message;}};
+  $d('oiParse').onclick=()=>{
+    parsed=parseSupplierInvoice($d('oiRaw').value);
+    if(!parsed.length){$d('oiReview').innerHTML='<p class="err">Не удалось распознать строки. Проверьте текст документа или пришлите пример PDF для настройки формата.</p>';$d('oiSave').disabled=true;return;}
+    $d('oiReview').innerHTML=`<h3>Проверка и сопоставление (${parsed.length})</h3><p class="muted">Для каждой строки выберите позицию из каталога. Код и артикул из документа сохраняются в заказе.</p><div style="overflow-x:auto"><table><thead><tr><th>Товар из документа</th><th>Код / артикул</th><th>Кол-во</th><th>Цена</th><th>Сумма</th><th>Позиция в каталоге</th></tr></thead><tbody>${parsed.map((x,i)=>{const exact=S.items.find(z=>z.name.trim().toLowerCase()===x.item_name.trim().toLowerCase());return `<tr><td>${esc(x.item_name)}</td><td>${esc(x.code)}${x.article?'<br>'+esc(x.article):''}</td><td>${fmt(x.qty)} ${esc(x.unit)}</td><td>${money(x.price)}</td><td>${money(x.sum||x.qty*x.price)}</td><td><select data-match="${i}"><option value="">— Выбрать позицию —</option>${S.items.map(z=>`<option value="${z.id}" ${exact&&exact.id===z.id?'selected':''}>${esc(z.name)} (${esc(z.unit||'')})</option>`).join('')}</select></td></tr>`;}).join('')}</tbody></table></div><p><b>Итого по распознанным строкам: ${money(parsed.reduce((a,x)=>a+(x.sum||x.qty*x.price),0))}</b></p>`;
+    $d('oiReview').querySelectorAll('[data-match]').forEach(sel=>sel.onchange=()=>{$d('oiSave').disabled=[...$d('oiReview').querySelectorAll('[data-match]')].some(x=>!x.value);});
+    $d('oiSave').disabled=[...$d('oiReview').querySelectorAll('[data-match]')].some(x=>!x.value);
+  };
+  $d('oiSave').onclick=async()=>{
+    const err=$d('oiErr');err.textContent='';
+    const project_id=$d('oiProject').value, house_id=$d('oiHouse').value, supplier_id=$d('oiSupplier').value;
+    if(!project_id||!supplier_id){err.textContent='Выберите проект и поставщика.';return;}
+    if(house_id&&!S.houses.some(h=>h.id===house_id&&h.project_id===project_id)){err.textContent='Адрес не относится к выбранному проекту.';return;}
+    const selects=[...$d('oiReview').querySelectorAll('[data-match]')];
+    if(!parsed.length||selects.length!==parsed.length||selects.some(x=>!x.value)){err.textContent='Сопоставьте каждую строку с позицией каталога.';return;}
+    const items=parsed.map((x,i)=>{const item=S.items.find(z=>z.id===selects[i].value);return {item_id:item.id,item_name:x.item_name,sku:[x.code,x.article].filter(Boolean).join(' / '),qty:x.qty,price:x.price,unit:x.unit||item.unit||'шт'};});
+    $d('oiSave').disabled=true;$d('oiSave').textContent='Сохраняю…';
+    const {error}=await db.rpc('create_purchase_order',{_header:{project_id,house_id:house_id||null,supplier_id,order_no:$d('oiNo').value.trim(),order_date:$d('oiDate').value||today(),status:$d('oiStatus').value,delivery_cost:+$d('oiDelivery').value||0,note:$d('oiNote').value.trim()},_items:items});
+    if(error){err.textContent=error.message;$d('oiSave').disabled=false;$d('oiSave').textContent='Сохранить заказ';return;}
+    d.close();await load();toast('Заказ сохранён. Проверьте позиции и сумму.');
+  };
+  d.showModal();
 }
 function orderDetail(id) {
   const o=S.purchaseOrders.find(x=>x.id===id);if(!o)return;
