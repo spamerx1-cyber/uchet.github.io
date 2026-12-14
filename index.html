@@ -2368,7 +2368,7 @@ function orderDialog() {
   if(!S.projects.length)return toast('Сначала создайте проект.');
   if(!S.suppliers.length)return toast('Сначала добавьте поставщика.');
   const d=$('#dlg'), projectId=cur!=='all'?cur:S.projects[0].id;
-  let parsed=[];
+  let parsed=[], manualRows=[];
   d.innerHTML=`<h2>Новый заказ поставщику</h2>
     <div class="grid2"><div><label>Проект</label><select id="oiProject">${S.projects.map(p=>`<option value="${p.id}" ${p.id===projectId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
     <div><label>Адрес объекта</label><select id="oiHouse"><option value="">Без привязки</option>${S.houses.filter(h=>h.project_id===projectId).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('')}</select></div>
@@ -2378,10 +2378,13 @@ function orderDialog() {
     <div><label>Статус</label><select id="oiStatus">${Object.entries(orderStatus).filter(([k])=>k!=='received'&&k!=='partial').map(([k,v])=>`<option value="${k}" ${k==='ordered'?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label>Доставка, ₽</label><input id="oiDelivery" type="number" min="0" step="0.01" value="0"></div></div>
     <div class="card" style="margin:12px 0;padding:12px"><b>Загрузить счёт или заказ</b><p class="muted">Выберите PDF или TXT. Также можно вставить скопированный текст в поле ниже.</p><input id="oiFile" type="file" accept=".pdf,.txt,application/pdf,text/plain"><p class="muted" id="oiFileState"></p><label>Текст документа</label><textarea id="oiRaw" rows="7" placeholder="Вставьте сюда текст счёта или заказа..."></textarea><div class="foot"><button type="button" id="oiParse" class="p">Распознать позиции</button></div></div>
-    <div id="oiReview"></div><label>Комментарий</label><textarea id="oiNote" rows="2" placeholder="Комментарий к заказу"></textarea>
+    <div id="oiReview"></div><div class="card" style="margin:12px 0;padding:12px"><b>Добавить позиции вручную</b><p class="muted">Если счёта PDF/TXT нет, добавьте товары из каталога, укажите количество и цену.</p><div id="oiManual"></div><div class="foot"><button type="button" id="oiAddManual" class="p">＋ Добавить позицию</button></div></div><label>Комментарий</label><textarea id="oiNote" rows="2" placeholder="Комментарий к заказу"></textarea>
     <p class="err" id="oiErr"></p><div class="foot"><button id="oiCancel">Отмена</button><button class="p" id="oiSave" disabled>Сохранить заказ</button></div>`;
   const $d=id=>d.querySelector('#'+id);
   $d('oiCancel').onclick=()=>d.close();
+  const syncOrderSave=()=>{const parsedOk=parsed.length>0&&[...$d('oiReview').querySelectorAll('[data-match]')].length===parsed.length&&[...$d('oiReview').querySelectorAll('[data-match]')].every(x=>x.value);const manualOk=manualRows.some((_,i)=>{const r=$d('oiManual').querySelector(`[data-manual-row="${i}"]`);return r&&r.querySelector('[data-manual-item]').value&&(+r.querySelector('[data-manual-qty]').value)>0&&(+r.querySelector('[data-manual-price]').value)>=0;});$d('oiSave').disabled=!(parsedOk||manualOk);};
+  const renderManualRows=()=>{$d('oiManual').innerHTML=manualRows.map((r,i)=>`<div data-manual-row="${i}" class="grid2" style="align-items:end;margin:8px 0"><div><label>Позиция</label><select data-manual-item><option value="">— Выберите из каталога —</option>${S.items.map(x=>`<option value="${x.id}" ${x.id===r.item_id?'selected':''}>${esc(x.name)} (${esc(x.unit||'')})</option>`).join('')}</select></div><div><label>Количество</label><input data-manual-qty type="number" min="0.001" step="any" value="${r.qty||1}"></div><div><label>Цена за единицу, ₽</label><input data-manual-price type="number" min="0" step="0.01" value="${r.price??0}"></div><div><button type="button" data-manual-remove="${i}">Удалить</button></div></div>`).join('');$d('oiManual').querySelectorAll('select,input').forEach(el=>{el.onchange=syncOrderSave;el.oninput=syncOrderSave;});$d('oiManual').querySelectorAll('[data-manual-remove]').forEach(b=>b.onclick=()=>{manualRows.splice(+b.dataset.manualRemove,1);renderManualRows();});syncOrderSave();};
+  $d('oiAddManual').onclick=()=>{manualRows.push({item_id:'',qty:1,price:0});renderManualRows();};
   $d('oiProject').onchange=()=>{$d('oiHouse').innerHTML='<option value="">Без привязки</option>'+S.houses.filter(h=>h.project_id===$d('oiProject').value).map(h=>`<option value="${h.id}">${esc(h.address)}</option>`).join('');};
   $d('oiFile').onchange=async()=>{const f=$d('oiFile').files[0];if(!f)return;$d('oiFileState').textContent='Читаю файл…';try{$d('oiRaw').value=await extractInvoiceFile(f);$d('oiFileState').textContent='Файл загружен. Проверьте текст и нажмите «Распознать позиции». ';}catch(e){$d('oiFileState').textContent=e.message;}};
   $d('oiParse').onclick=()=>{
@@ -2413,7 +2416,7 @@ function orderDialog() {
       btn.textContent='Позиция создана и выбрана';btn.disabled=true;box.style.display='none';
       toast('Позиция добавлена в каталог.');
     });
-    $d('oiSave').disabled=[...$d('oiReview').querySelectorAll('[data-match]')].some(x=>!x.value);
+    syncOrderSave();
   };
   $d('oiSave').onclick=async()=>{
     const err=$d('oiErr');err.textContent='';
@@ -2421,12 +2424,15 @@ function orderDialog() {
     if(!project_id||!supplier_id){err.textContent='Выберите проект и поставщика.';return;}
     if(house_id&&!S.houses.some(h=>h.id===house_id&&h.project_id===project_id)){err.textContent='Адрес не относится к выбранному проекту.';return;}
     const selects=[...$d('oiReview').querySelectorAll('[data-match]')];
-    if(!parsed.length||selects.length!==parsed.length||selects.some(x=>!x.value)){err.textContent='Сопоставьте каждую строку с позицией каталога.';return;}
+    if(parsed.length&&(selects.length!==parsed.length||selects.some(x=>!x.value))){err.textContent='Сопоставьте каждую распознанную строку с позицией каталога.';return;}
     const items=parsed.map((x,i)=>{const item=S.items.find(z=>z.id===selects[i].value);return {item_id:item.id,item_name:x.item_name,sku:[x.code,x.article].filter(Boolean).join(' / '),qty:x.qty,price:x.price,unit:x.unit||item.unit||'шт'};});
+    for(let i=0;i<manualRows.length;i++){const r=$d('oiManual').querySelector(`[data-manual-row="${i}"]`);if(!r)continue;const itemId=r.querySelector('[data-manual-item]').value,qty=+r.querySelector('[data-manual-qty]').value,price=+r.querySelector('[data-manual-price]').value;if(!itemId||!(qty>0)||!Number.isFinite(price)||price<0){err.textContent=`Заполните позицию, количество и корректную цену в ручной строке №${i+1}.`;return;}const item=S.items.find(x=>x.id===itemId);if(item)items.push({item_id:item.id,item_name:item.name,sku:item.sku||'',qty,price,unit:item.unit||'шт'});}
+    if(!items.length){err.textContent='Добавьте хотя бы одну позицию: распознайте документ или добавьте товар вручную.';return;}
     $d('oiSave').disabled=true;$d('oiSave').textContent='Сохраняю…';
-    const {error}=await db.rpc('create_purchase_order',{_header:{project_id,house_id:house_id||null,supplier_id,order_no:$d('oiNo').value.trim(),order_date:$d('oiDate').value||today(),status:$d('oiStatus').value,delivery_cost:+$d('oiDelivery').value||0,note:$d('oiNote').value.trim()},_items:items});
-    if(error){err.textContent=error.message;$d('oiSave').disabled=false;$d('oiSave').textContent='Сохранить заказ';return;}
-    d.close();await load();toast('Заказ сохранён. Проверьте позиции и сумму.');
+    try{const {error}=await db.rpc('create_purchase_order',{_header:{project_id,house_id:house_id||null,supplier_id,order_no:$d('oiNo').value.trim(),order_date:$d('oiDate').value||today(),status:$d('oiStatus').value,delivery_cost:+$d('oiDelivery').value||0,note:$d('oiNote').value.trim()},_items:items});
+      if(error){err.textContent=error.message;$d('oiSave').disabled=false;$d('oiSave').textContent='Сохранить заказ';return;}
+      d.close();await load();toast('Заказ сохранён. Проверьте позиции и сумму.');
+    }catch(e){err.textContent=e?.message||'Не удалось сохранить заказ. Проверьте соединение и повторите попытку.';$d('oiSave').disabled=false;$d('oiSave').textContent='Сохранить заказ';}
   };
   d.showModal();
 }
